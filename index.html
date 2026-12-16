@@ -4,126 +4,182 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>라이어 게임</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&family=Nanum+Myeongjo:wght@700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <style>
-:root{--bg:#0e1014;--panel:#171a21;--panel2:#1f232c;--line:#2b303b;--text:#eef0f4;--muted:#949cab;--accent:#ff4d5e;--gold:#ffb02e;--ok:#2fc47f;--blue:#4c8dff;--r:14px}
+:root{--bg:#0a0908;--panel:#15120e;--panel2:#1f1a14;--line:#3a3127;--text:#ece2cf;--muted:#8d8170;--accent:#b3242c;--gold:#d4a24c;--ok:#7fa86a;--blue:#7d8fa3;--paper:#e6d7b8;--ink:#2b2118;--r:6px;
+  --serif:"Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR","AppleMyungjo","Batang",serif;--mono:"Nanum Gothic Coding","D2Coding",ui-monospace,monospace}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-tap-highlight-color:transparent;line-height:1.45}
-body{min-height:100vh;min-height:100dvh}
-#app{max-width:1200px;margin:0 auto;padding:14px}
-h1,h2,h3{margin:0 0 10px}
-h3{font-size:16px}
-button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 16px;cursor:pointer;transition:transform .05s,background .15s}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-tap-highlight-color:transparent;line-height:1.5}
+body{min-height:100vh;min-height:100dvh;
+  background:radial-gradient(ellipse 70% 55% at 50% -8%,rgba(212,162,76,.20),transparent 70%),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%),repeating-linear-gradient(90deg,#0d0b09 0 3px,#0b0a08 3px 7px);background-attachment:fixed}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.07;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+#app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:16px}
+h1,h2,h3{margin:0 0 10px;font-family:var(--serif);font-weight:800}
+h3{font-size:17px;color:var(--gold);letter-spacing:.5px}
+button{font:inherit;color:var(--text);background:rgba(212,162,76,.06);border:1px solid #5a4a35;border-radius:var(--r);padding:11px 16px;cursor:pointer;transition:transform .05s,background .15s,border-color .15s}
+button:hover{border-color:var(--gold);background:rgba(212,162,76,.12)}
 button:active{transform:scale(.98)}
-button:disabled{opacity:.4;cursor:not-allowed}
-.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.btn-ok{background:var(--ok);border-color:var(--ok);color:#06130c;font-weight:700}
+button:disabled{opacity:.35;cursor:not-allowed}
+.btn-primary{background:linear-gradient(180deg,#a8242b,#7d161c);border-color:#c63a40;color:#f6e9d6;font-weight:700;letter-spacing:.5px;box-shadow:0 4px 14px rgba(179,36,44,.3),inset 0 1px 0 rgba(255,255,255,.15)}
+.btn-primary:hover{background:linear-gradient(180deg,#bb2b33,#8a1a20);border-color:#e05a5f}
+.btn-ok{background:linear-gradient(180deg,#5f8a4d,#45683a);border-color:#7fa86a;color:#f1ead9;font-weight:700}
 .wide{width:100%}
-.small-btn{padding:6px 10px;font-size:13px;border-radius:9px}
-input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+.small-btn{padding:6px 10px;font-size:13px}
+input,select,textarea{font:inherit;color:var(--text);background:#0e0c0a;border:1px solid #4a3d2e;border-radius:var(--r);padding:11px 12px;width:100%}
 textarea{min-height:90px;resize:vertical}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--blue);outline-offset:-1px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+input:focus,select:focus,textarea:focus{outline:1px solid var(--gold);border-color:var(--gold)}
+.card{position:relative;background:linear-gradient(180deg,#1a1611,#13100c);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:12px;box-shadow:0 12px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,200,.04)}
 .center{text-align:center}
 .muted{color:var(--muted)}
 .small{font-size:13px}
-.label{font-size:13px;color:var(--muted);margin-bottom:4px}
+.label{font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:4px;letter-spacing:1.5px;text-transform:uppercase}
 .field{display:block;margin-bottom:12px}
-.field>span{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+.field>span{display:block;font-family:var(--mono);font-size:12px;letter-spacing:1px;color:var(--muted);margin-bottom:5px}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
 .row>button{flex:1;min-width:120px}
-.error{color:#ff8a95;font-size:14px;margin-top:10px;min-height:1em}
+.error{color:#e07a7f;font-size:14px;margin-top:10px;min-height:1em}
 .hidden{display:none!important}
-.home{max-width:420px;margin:5vh auto 0}
-.home .logo{font-size:56px;text-align:center}
-.home h1{text-align:center;font-size:30px;letter-spacing:-.5px}
-.home>p{text-align:center;margin:0 0 20px}
-.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0}
-.divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
-#j-code{text-transform:uppercase;letter-spacing:4px;font-weight:700;font-size:20px;text-align:center}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-.brand{font-weight:800;font-size:18px}
-.tag{font-size:12px;background:var(--gold);color:#241500;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:middle}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:3px;color:var(--gold);text-transform:uppercase}
+/* 첫 화면 */
+.home{max-width:430px;margin:5vh auto 0}
+.home .logo{text-align:center;margin-bottom:6px}
+.home .logo svg{width:74px;height:74px;filter:drop-shadow(0 0 18px rgba(212,162,76,.35))}
+.home h1{text-align:center;font-size:40px;letter-spacing:2px;margin:4px 0 4px;text-shadow:0 2px 0 #000,0 0 24px rgba(212,162,76,.25)}
+.home .kicker{text-align:center}
+.home>p{text-align:center;margin:8px 0 22px;font-size:14px}
+.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-family:var(--mono);font-size:12px;margin:16px 0}
+.divider:before,.divider:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent)}
+#j-code{font-family:var(--mono);text-transform:uppercase;letter-spacing:8px;font-weight:700;font-size:22px;text-align:center;color:var(--gold)}
+/* 상단 */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.brand{font-family:var(--serif);font-weight:800;font-size:20px;letter-spacing:1px}
+.tag{font-family:var(--mono);font-size:11px;letter-spacing:1px;border:1px solid var(--gold);color:var(--gold);padding:2px 8px;border-radius:3px;margin-left:8px;vertical-align:middle;font-weight:700}
 .top-right{display:flex;align-items:center;gap:8px}
-.code-pill{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 10px;letter-spacing:3px}
-.host-grid{display:grid;grid-template-columns:1fr 300px;gap:12px;align-items:start}
+.code-pill{font-family:var(--mono);background:#0e0c0a;border:1px solid #5a4a35;border-radius:4px;padding:4px 10px;letter-spacing:4px;color:var(--gold)}
+/* 진행자 */
+.host-grid{display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:start}
 @media (max-width:820px){.host-grid{grid-template-columns:1fr}}
-.join-card{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-.qr{background:#fff;border-radius:12px;padding:8px;width:180px;height:180px;flex:none}
+.join-card{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.qr{background:var(--paper);border-radius:4px;padding:8px;width:180px;height:180px;flex:none;box-shadow:0 6px 18px rgba(0,0,0,.5);transform:rotate(-1.5deg)}
 .qr svg{width:100%;height:100%;display:block}
 .join-info{flex:1;min-width:200px}
-.bigcode{font-size:44px;font-weight:900;letter-spacing:8px;color:var(--gold)}
-.url{word-break:break-all;font-size:13px;color:var(--muted);margin:4px 0 8px}
+.bigcode{font-family:var(--mono);font-size:46px;font-weight:700;letter-spacing:10px;color:var(--gold);text-shadow:0 0 20px rgba(212,162,76,.3)}
+.url{word-break:break-all;font-family:var(--mono);font-size:12px;color:var(--muted);margin:4px 0 10px}
 .side-head{display:flex;justify-content:space-between;align-items:baseline}
 .plist{list-style:none;margin:0 0 12px;padding:0;max-height:62vh;overflow:auto}
-.plist li{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--line)}
+.plist li{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px dashed #2f281f}
 .plist li.off .pname{color:var(--muted);text-decoration:line-through}
 .pname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:#555;flex:none}
-.dot.on{background:var(--ok)}
-.score{font-variant-numeric:tabular-nums;color:var(--gold);font-weight:700;font-size:14px}
-.badge{font-size:11px;padding:2px 6px;border-radius:6px;background:var(--panel2);color:var(--muted)}
-.badge.ok{background:rgba(47,196,127,.15);color:var(--ok)}
-.x{padding:2px 8px;font-size:12px;border-radius:7px;background:transparent}
-.round-info{font-size:13px;color:var(--muted);margin-bottom:12px}
-.round-info b{color:var(--text)}
-.speaker{font-size:40px;font-weight:900;margin:6px 0;word-break:break-all}
-.timer{font-size:64px;font-weight:900;font-variant-numeric:tabular-nums;margin:6px 0}
-.timer.over{color:var(--accent)}
-.bignum{font-size:48px;font-weight:900;font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:50%;background:#4a4036;flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.score{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--gold);font-weight:700;font-size:14px}
+.badge{font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:3px;border:1px solid #4a3d2e;color:var(--muted)}
+.badge.ok{border-color:var(--ok);color:var(--ok)}
+.x{padding:2px 8px;font-size:12px;background:transparent;border-color:#3a3127}
+.round-info{font-family:var(--mono);font-size:12px;letter-spacing:.5px;color:var(--muted);margin-bottom:14px;padding-bottom:10px;border-bottom:1px dashed #2f281f}
+.round-info b{color:var(--paper)}
+.speaker{font-family:var(--serif);font-size:44px;font-weight:800;margin:6px 0;word-break:break-all;text-shadow:0 0 28px rgba(212,162,76,.25)}
+.timer{font-family:var(--mono);font-size:72px;font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0;color:var(--gold);text-shadow:0 0 26px rgba(212,162,76,.35)}
+.timer.over{color:#e0474f;text-shadow:0 0 26px rgba(224,71,79,.5);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.bignum{font-family:var(--mono);font-size:50px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--gold)}
 .order{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;counter-reset:o}
-.order li{counter-increment:o;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:14px}
-.order li:before{content:counter(o) ". ";color:var(--muted)}
-.order li.done{opacity:.45}
-.order li.cur{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.order li.cur:before{color:#fff}
-.secret{margin-top:14px;background:var(--panel2);border-radius:10px;padding:10px 12px;font-size:14px;text-align:left}
-.secret summary{color:var(--muted)}
-.secret div{margin-top:8px}
+.order li{counter-increment:o;background:#0f0d0b;border:1px solid #3a3127;border-radius:3px;padding:5px 11px;font-size:14px}
+.order li:before{content:counter(o,decimal-leading-zero) " ";font-family:var(--mono);color:var(--muted);font-size:12px}
+.order li.done{opacity:.35;text-decoration:line-through}
+.order li.cur{background:var(--accent);border-color:#d8454c;color:#fff;font-weight:700;box-shadow:0 0 14px rgba(179,36,44,.5)}
+.order li.cur:before{color:#ffd9d2}
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}
-.chip{font-size:13px;background:var(--panel2);border-radius:99px;padding:4px 10px;color:var(--muted)}
-.ok-text{color:var(--ok);font-weight:800;font-size:20px}
-.guess-box{margin:14px 0;padding:14px;border:1px dashed var(--line);border-radius:12px;font-size:18px}
-.tally{display:flex;flex-direction:column;gap:6px;text-align:left}
+.chip{font-size:13px;border:1px dashed #4a3d2e;border-radius:3px;padding:3px 10px;color:var(--muted)}
+.ok-text{font-family:var(--serif);color:#e0474f;font-weight:800;font-size:22px;letter-spacing:1px}
+.guess-box{margin:14px 0;padding:14px;border:1px dashed #5a4a35;border-radius:4px;font-size:18px;background:rgba(0,0,0,.25)}
+/* 지목 결과 */
+.tally{display:flex;flex-direction:column;gap:7px;text-align:left}
 .trow{display:grid;grid-template-columns:110px 1fr 30px;gap:8px;align-items:center;font-size:14px}
-.trow.hl .tname{color:var(--gold);font-weight:800}
+.trow.hl .tname{color:#e0474f;font-weight:800}
 .tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tbar{height:12px;background:var(--panel2);border-radius:99px;overflow:hidden}
-.tbar i{display:block;height:100%;background:var(--blue);border-radius:99px}
-.trow.hl .tbar i{background:var(--gold)}
-.tcnt{text-align:right;font-variant-numeric:tabular-nums}
+.tbar{height:10px;background:#0e0c0a;border:1px solid #2f281f;border-radius:2px;overflow:hidden}
+.tbar i{display:block;height:100%;background:#6e604c}
+.trow.hl .tbar i{background:var(--accent)}
+.tcnt{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
 .vdetail{margin-top:10px;font-size:13px;color:var(--muted);text-align:left}
 .vdetail ul{columns:2;padding-left:18px}
-.result-title{font-size:34px;font-weight:900;margin:4px 0}
-.result.liar{border-color:var(--accent)}
-.result.citizen{border-color:var(--ok)}
+/* 결과 + 도장 */
+.result-title{font-family:var(--serif);font-size:36px;font-weight:800;margin:6px 0;letter-spacing:1px}
+.result.liar{border-color:#6a2226;box-shadow:0 0 40px rgba(179,36,44,.18),0 12px 30px rgba(0,0,0,.45)}
+.result.citizen{border-color:#4d6640;box-shadow:0 0 40px rgba(127,168,106,.14),0 12px 30px rgba(0,0,0,.45)}
+.stamp{display:inline-block;font-family:var(--serif);font-weight:800;font-size:30px;letter-spacing:10px;padding:6px 8px 6px 18px;border:4px double currentColor;border-radius:6px;transform:rotate(-7deg);opacity:.92;margin:6px 0 4px;animation:stampIn .35s ease-out both}
+.stamp.red{color:#d8383f}
+.stamp.green{color:var(--ok)}
+@keyframes stampIn{from{transform:rotate(-7deg) scale(2.2);opacity:0}to{transform:rotate(-7deg) scale(1);opacity:.92}}
+.reveal-grid{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.reveal-grid>div{background:var(--paper);color:var(--ink);border-radius:3px;padding:10px 16px;min-width:120px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.reveal-grid>div:nth-child(odd){transform:rotate(-1deg)}
+.reveal-grid>div:nth-child(even){transform:rotate(1deg)}
+.reveal-grid .label{color:#7a6650}
+.big{font-family:var(--serif);font-size:22px;font-weight:800;word-break:break-all}
 .big-emoji{font-size:44px}
-.reveal-grid{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
-.reveal-grid>div{background:var(--panel2);border-radius:12px;padding:10px 16px;min-width:120px}
-.big{font-size:22px;font-weight:800;word-break:break-all}
+/* 참가자 */
 .player{max-width:520px;margin:0 auto}
-.role-card{display:block;width:100%;min-height:170px;border-radius:18px;padding:18px;background:linear-gradient(135deg,#232838,#1a1d27);border:1px solid var(--line);margin-bottom:12px;text-align:center}
-.role-card.open{background:linear-gradient(135deg,#2a2033,#1d1a27)}
-.role-cat{font-size:13px;color:var(--muted);margin-bottom:12px}
-.reveal-hint{font-size:22px;font-weight:800;margin:20px 0 6px}
-.role-word{font-size:42px;font-weight:900;color:var(--gold);margin:4px 0 10px;word-break:break-all}
-.role-liar{font-size:30px;font-weight:900;color:var(--accent);margin:8px 0}
-.vote-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
-.vbtn{padding:14px 8px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vbtn.sel{background:var(--accent);border-color:var(--accent);color:#fff}
-.myturn{margin-top:10px;background:rgba(255,176,46,.12);color:var(--gold);border-radius:10px;padding:10px;font-weight:700}
-.conn-warn{background:rgba(255,77,94,.15);color:#ff8a95;border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:10px;text-align:center}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
-.modal-box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center;max-width:420px;width:100%}
-.modal-box .qr{width:280px;height:280px;margin:0 auto 12px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;max-width:90vw;text-align:center}
-.warn{background:rgba(255,176,46,.12);color:var(--gold);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.role-card{position:relative;display:block;width:100%;min-height:190px;border-radius:4px 10px 10px 10px;padding:26px 18px 18px;margin:18px 0 14px;text-align:center;color:var(--ink);border:none;
+  background:linear-gradient(170deg,#e9dbbd,#d6c49c);box-shadow:0 14px 30px rgba(0,0,0,.6),inset 0 0 40px rgba(120,90,40,.25)}
+.role-card:hover{background:linear-gradient(170deg,#ecdfc3,#d9c8a2)}
+.role-card:before{content:"사건 파일";position:absolute;top:-16px;left:0;height:18px;padding:2px 14px 0;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:2px;color:#5a4730;background:#dccaa4;border-radius:6px 6px 0 0}
+.role-card .classified{position:absolute;top:12px;right:14px;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:2px;color:#a0262c;border:2px solid #a0262c;padding:1px 6px;transform:rotate(6deg);opacity:.75}
+.role-cat{font-family:var(--mono);font-size:12px;letter-spacing:1px;color:#6e5a40;margin-bottom:12px}
+.role-cat b{color:var(--ink)!important}
+.reveal-hint{font-family:var(--serif);font-size:24px;font-weight:800;margin:22px 0 6px}
+.role-card .muted{color:#7a6650}
+.role-word{font-family:var(--serif);font-size:44px;font-weight:800;color:var(--ink);margin:4px 0 10px;word-break:break-all}
+.role-liar{font-family:var(--serif);font-size:30px;font-weight:800;color:#a0262c;margin:8px 0}
+.role-card .stamp{font-size:40px;letter-spacing:14px;color:#b3242c;border-width:5px;margin:6px 0 10px}
+.vote-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+.vbtn{padding:14px 8px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0f0d0b}
+.vbtn.sel{background:var(--accent);border-color:#e05a5f;color:#fff;box-shadow:0 0 14px rgba(179,36,44,.45)}
+.myturn{margin-top:12px;border:1px solid var(--gold);color:var(--gold);border-radius:4px;padding:10px;font-weight:700;background:rgba(212,162,76,.08)}
+.conn-warn{background:rgba(179,36,44,.15);border:1px solid #6a2226;color:#e07a7f;border-radius:4px;padding:8px 12px;font-size:14px;margin-bottom:10px;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal-box{background:linear-gradient(180deg,#1a1611,#13100c);border:1px solid var(--line);border-radius:8px;padding:24px;text-align:center;max-width:420px;width:100%}
+.modal-box .qr{width:280px;height:280px;margin:0 auto 14px}
+.warn{border:1px dashed var(--gold);background:rgba(212,162,76,.07);color:var(--gold);border-radius:4px;padding:10px 12px;font-size:13px;margin-bottom:12px}
 .plist-player{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
-.plist-player li{background:var(--panel2);border-radius:99px;padding:4px 10px;font-size:13px}
-.plist-player li.me{outline:1px solid var(--gold)}
-.plist-player li.off{opacity:.45}
+.plist-player li{border:1px solid #3a3127;border-radius:3px;padding:3px 10px;font-size:13px}
+.plist-player li.me{border-color:var(--gold);color:var(--gold)}
+.plist-player li.off{opacity:.4}
 details summary{cursor:pointer}
+/* 진행자 전용 하단 바 (OBS에서 잘라낼 영역) */
+.secretbar{position:fixed;left:0;right:0;bottom:0;height:72px;background:repeating-linear-gradient(-45deg,#2a0c0f 0 14px,#230a0d 14px 28px);border-top:3px solid var(--accent);display:flex;align-items:center;justify-content:center;gap:28px;padding:0 16px;font-size:20px;z-index:40;white-space:nowrap;overflow:hidden}
+.secretbar .sb-tag{font-family:var(--mono);font-size:12px;letter-spacing:2px;border:2px solid #e0474f;color:#e0474f;padding:2px 8px;border-radius:3px;font-weight:700}
+.secretbar .sb-k{font-family:var(--mono);color:var(--muted);font-size:13px;margin-right:6px}
+.secretbar b{font-family:var(--serif);font-size:24px}
+.secretbar .sb-liar b{color:#ff5a62}
+.secretbar .sb-word b{color:var(--gold)}
+#h-root.has-bar{padding-bottom:90px}
+/* 투표 종료 후 정체 공개 */
+.reveal-panel{border-color:#6a2226;box-shadow:0 0 50px rgba(179,36,44,.2),0 12px 30px rgba(0,0,0,.45);animation:fadeUp .4s ease-out both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.liar-name{font-family:var(--serif);font-size:56px;font-weight:800;color:#ff5a62;line-height:1.15;margin:2px 0 6px;word-break:break-all;text-shadow:0 0 30px rgba(255,90,98,.35)}
+.reveal-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;text-align:left}
+@media (max-width:520px){.reveal-cols{grid-template-columns:1fr}}
+.rcol{border:1px solid;border-radius:4px;padding:12px}
+.rcol.ok{border-color:#4d6640;background:rgba(127,168,106,.07)}
+.rcol.bad{border-color:#6a2226;background:rgba(179,36,44,.07)}
+.rcol-h{font-family:var(--mono);font-size:13px;letter-spacing:1px;margin-bottom:8px}
+.rcol.ok .rcol-h{color:var(--ok)}
+.rcol.bad .rcol-h{color:#e0474f}
+.rcol-h b{font-size:20px}
+.rnames{display:flex;flex-wrap:wrap;gap:6px}
+.rname{font-size:14px;padding:3px 9px;border-radius:3px;background:#0f0d0b;border:1px solid #3a3127}
+.rname small{color:var(--muted)}
+.rname.me{border-color:var(--gold);color:var(--gold)}
+.mine{display:inline-block;margin:4px 0 2px;padding:6px 14px;border-radius:4px;font-weight:700;border:1px solid #4a3d2e;color:var(--muted)}
+.mine.ok{border-color:var(--ok);color:var(--ok);background:rgba(127,168,106,.1)}
+.mine.bad{border-color:#e0474f;color:#e0474f;background:rgba(179,36,44,.1)}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#000e;border:1px solid #5a4a35;color:var(--text);padding:10px 16px;border-radius:4px;font-size:14px;z-index:60;max-width:90vw;text-align:center}
 </style>
 </head>
 <body>
@@ -199,13 +255,37 @@ function tallyHtml(tally, detail, list, hl){
   const body = rows.length ? rows.map(t => `<div class="trow ${t.id === hl ? 'hl' : ''}"><span class="tname">${esc(nmFrom(list, t.id))}</span><span class="tbar"><i style="width:${Math.round(t.count / max * 100)}%"></i></span><span class="tcnt">${t.count}</span></div>`).join('')
     : '<div class="muted small center">아무도 투표하지 않았어요</div>';
   const det = detail && detail.length ? `<details class="vdetail"><summary>누가 누구를 찍었나 보기</summary><ul>${detail.map(v => `<li>${esc(nmFrom(list, v.voter))} → ${esc(nmFrom(list, v.target))}</li>`).join('')}</ul></details>` : '';
-  return `<div class="card"><h3>투표 결과</h3><div class="tally">${body}</div>${det}</div>`;
+  return `<div class="card"><h3>지목 결과</h3><div class="tally">${body}</div>${det}</div>`;
+}
+function revealHtml(liarId, detail, list, roundIds, meId){
+  detail = detail || [];
+  const right = detail.filter(v => v.voter !== liarId && v.target === liarId);
+  const wrong = detail.filter(v => v.voter !== liarId && v.target !== liarId);
+  const voted = new Set(detail.map(v => v.voter));
+  const none = roundIds.filter(id => id !== liarId && !voted.has(id));
+  const chip = (id, extra) => `<span class="rname ${id === meId ? 'me' : ''}">${esc(nmFrom(list, id))}${extra || ''}</span>`;
+  let mine = '';
+  if (meId && meId !== liarId && roundIds.includes(meId)){
+    if (right.some(v => v.voter === meId)) mine = '<div class="mine ok">✔ 당신은 라이어를 정확히 지목했어요</div>';
+    else if (wrong.some(v => v.voter === meId)) mine = '<div class="mine bad">✘ 당신의 지목은 빗나갔어요</div>';
+    else mine = '<div class="mine">당신은 투표하지 않았어요</div>';
+  }
+  return `<div class="card center reveal-panel">
+    <div class="label">라이어의 정체</div>
+    <div class="liar-name">${esc(nmFrom(list, liarId))}</div>
+    ${mine}
+    <div class="reveal-cols">
+      <div class="rcol ok"><div class="rcol-h">✔ 정답 지목 <b>${right.length}</b>명</div><div class="rnames">${right.length ? right.map(v => chip(v.voter)).join('') : '<span class="muted small">없음</span>'}</div></div>
+      <div class="rcol bad"><div class="rcol-h">✘ 오답 지목 <b>${wrong.length}</b>명</div><div class="rnames">${wrong.length ? wrong.map(v => chip(v.voter, `<small> → ${esc(nmFrom(list, v.target))}</small>`)).join('') : '<span class="muted small">없음</span>'}</div></div>
+    </div>
+    ${none.length ? `<div class="muted small" style="margin-top:10px">미투표: ${none.map(id => esc(nmFrom(list, id))).join(', ')}</div>` : ''}
+  </div>`;
 }
 function resultHtml(r, list){
   const liarWin = r.result.winner === 'liar';
   return `<div class="card center result ${liarWin ? 'liar' : 'citizen'}">
-    <div class="big-emoji">${liarWin ? '🦊' : '🎉'}</div>
-    <div class="result-title">${liarWin ? '라이어 승리!' : '시민 승리!'}</div>
+    <div class="stamp ${liarWin ? 'red' : 'green'}">${liarWin ? '미 제' : '검 거'}</div>
+    <div class="result-title">${liarWin ? '라이어가 빠져나갔다' : '사건 해결 — 시민 승리'}</div>
     <div class="muted">${esc(r.result.reason)}</div>
     <div class="reveal-grid">
       <div><div class="label">라이어</div><div class="big">${esc(nmFrom(list, r.liarId))}</div></div>
@@ -221,7 +301,8 @@ function resultHtml(r, list){
 function renderHome(prefillCode, errMsg){
   app.innerHTML = `
   <div class="home">
-    <div class="logo">🕵️</div>
+    <div class="logo"><svg viewBox="0 0 64 64" fill="none" stroke="#d4a24c" stroke-width="3.2" stroke-linecap="round"><circle cx="27" cy="27" r="16"/><path d="M39 39l15 15"/><path d="M19 30c3-6 13-6 16 0" stroke-width="2.4" opacity=".7"/><circle cx="27" cy="23" r="3" fill="#d4a24c" stroke="none" opacity=".7"/></svg></div>
+    <div class="kicker">Case File · 거짓말쟁이를 찾아라</div>
     <h1>라이어 게임</h1>
     <p class="muted">진행자 1명 + 참가자 최대 ${MAX_PLAYERS}명 · 각자 휴대폰으로 참여</p>
     <div class="card">
@@ -232,7 +313,7 @@ function renderHome(prefillCode, errMsg){
       <div class="error" id="j-err">${esc(errMsg || '')}</div>
     </div>
     <div class="divider"><span>또는</span></div>
-    <button class="wide" id="h-create">🎤 진행자로 방 만들기</button>
+    <button class="wide" id="h-create">🔎 진행자로 사건 열기 (방 만들기)</button>
   </div>`;
   const go = () => {
     const code = byId('j-code').value.trim().toUpperCase();
@@ -366,10 +447,10 @@ function hostKick(id){
 }
 
 /* ----- 라운드 진행 ----- */
-function hostStartRound(){
+function hostStartRound(randomCat){
   const online = H.players.filter(p => p.online);
   if (online.length < MIN_PLAYERS) return toast(`최소 ${MIN_PLAYERS}명이 필요해요 (현재 접속 ${online.length}명)`);
-  let cat = H.settings.cat, list;
+  let cat = randomCat ? '__random' : H.settings.cat, list;
   if (cat === '__custom'){
     list = [...new Set(H.settings.custom.split(/[,\n]/).map(s => s.trim()).filter(Boolean))];
     if (list.length < 2) return toast('직접 입력 단어를 2개 이상 넣어 주세요');
@@ -440,17 +521,18 @@ function buildHostSkeleton(){
   H.built = true; H.mainKey = '';
   app.innerHTML = `<div id="h-root">
     <header class="topbar">
-      <div class="brand">🕵️ 라이어 게임 <span class="tag">진행자</span></div>
+      <div class="brand">라이어 게임 <span class="tag">수사반장 · 진행자</span></div>
       <div class="top-right"><span class="muted small">방 코드</span><b class="code-pill">${H.code}</b><button id="h-qrbtn" class="small-btn">참가 QR</button></div>
     </header>
     <div class="host-grid">
       <main id="h-main"></main>
       <aside class="card" id="h-side">
-        <div class="side-head"><h3>참가자</h3><span id="h-count" class="muted small"></span></div>
+        <div class="side-head"><h3>용의자 명단</h3><span id="h-count" class="muted small"></span></div>
         <ul class="plist" id="h-plist"></ul>
         <button id="h-resetscore" class="small-btn">점수 초기화</button>
       </aside>
     </div>
+    <div class="secretbar hidden" id="h-secretbar"></div>
     <div class="modal hidden" id="h-modal"><div class="modal-box">
       <div class="qr" id="h-modalqr"></div>
       <div class="bigcode">${H.code}</div>
@@ -477,8 +559,7 @@ function hostTick(){
 function hostMainHtml(){
   const ph = H.phase;
   const ri = `<div class="round-info">라운드 <b>${H.round}</b> · 주제 <b>${esc(H.category)}</b> · ${H.roundMode === 'fool' ? '바보 라이어 모드' : '일반 모드'} · 참여 <b>${H.roundIds.length}</b>명</div>`;
-  const secret = `<details class="secret"><summary>🔒 진행자 전용 정보 (방송·화면 공유 중이면 열지 마세요)</summary><div>제시어: <b>${esc(H.word)}</b>${H.liarWord ? ` · 라이어가 받은 단어: <b>${esc(H.liarWord)}</b>` : ''}<br>라이어: <b>${esc(hn(H.liarId))}</b></div></details>
-    <div class="row"><button class="small-btn" id="h-abort">라운드 중단하고 대기실로</button></div>`;
+  const secret = `<div class="row"><button class="small-btn" id="h-abort">라운드 중단하고 대기실로</button></div>`;
 
   if (ph === 'lobby'){
     const catOpts = `<option value="__random">🎲 랜덤 주제 (매 라운드 바뀜)</option>` + CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + `<option value="__custom">✏️ 직접 입력</option>`;
@@ -513,7 +594,7 @@ function hostMainHtml(){
     <div class="card small muted" style="margin-top:12px">진행 순서: 각자 제시어 확인 → 한 명씩 제시어 설명 → 자유 토론 → 투표 → (라이어 검거 시) 라이어가 제시어 맞히기<br>점수: 시민 승리 시 라이어 외 전원 +1 · 라이어 승리 시 라이어 +3</div>`;
   }
   if (ph === 'speaking') return `<section class="card center">${ri}
-      <div class="label">지금 설명할 차례</div>
+      <div class="label">증언 중</div>
       <div class="speaker" id="h-speaker"></div>
       <div class="muted" id="h-sprog"></div>
       <ol class="order" id="h-order"></ol>
@@ -521,13 +602,13 @@ function hostMainHtml(){
       <div class="row"><button class="small-btn" id="h-skipdisc">바로 자유 토론</button><button class="small-btn" id="h-skipvote">바로 투표</button></div>
       ${secret}</section>`;
   if (ph === 'discuss') return `<section class="card center">${ri}
-      <div class="label">자유 토론</div>
+      <div class="label">심문 시간 · 자유 토론</div>
       <div class="timer" id="h-timer"></div>
       <div class="muted">누가 라이어인지 이야기 나눠 보세요</div>
       <div class="row"><button id="h-plus">+30초</button><button class="btn-primary" id="h-tovote">투표 시작</button></div>
       ${secret}</section>`;
   if (ph === 'vote') return `<section class="card center">${ri}
-      <div class="label">투표 진행 중 ${H.candidates.length < H.roundIds.length ? '(동점자 재투표)' : ''}</div>
+      <div class="label">용의자 지목 중 ${H.candidates.length < H.roundIds.length ? '(동점자 재투표)' : ''}</div>
       <div class="bignum"><span id="h-vcount">0</span> / <span id="h-vtotal">0</span></div>
       <div class="muted small">참가자들이 각자 휴대폰에서 투표하고 있어요</div>
       <div class="chips" id="h-vwait"></div>
@@ -538,18 +619,17 @@ function hostMainHtml(){
       <div class="muted">${H.tie.map(id => esc(hn(id))).join(', ')}</div>
       <div class="row"><button class="btn-primary" id="h-revote">동점자끼리 재투표</button><button id="h-tieliar">라이어 승리로 처리</button></div>
       ${secret}</section>${tallyHtml(H.tally, H.voteDetail, H.players, null)}`;
-  if (ph === 'guess') return `<section class="card center">${ri}
-      <div class="label">가장 많이 지목된 사람</div>
-      <div class="speaker">${esc(hn(H.accused))}</div>
-      <div class="ok-text">라이어가 맞습니다! 🎯</div>
+  if (ph === 'guess') return revealHtml(H.liarId, H.voteDetail, H.players, H.roundIds, null) + `<section class="card center">${ri}
+      <div class="stamp red">발 각</div><div class="ok-text">최다 지목자가 라이어였습니다!</div>
       <div class="muted">마지막 기회 — 라이어가 제시어를 맞히면 라이어 승리</div>
       <div class="guess-box" id="h-guess"></div>
       <div class="row"><button class="btn-ok" id="h-correct">정답 인정 (라이어 승)</button><button class="btn-primary" id="h-wrong">오답 (시민 승)</button></div>
       <div class="muted small" style="margin-top:8px">라이어가 말로 답해도 진행자가 직접 판정할 수 있어요</div>
-      ${secret}</section>${tallyHtml(H.tally, H.voteDetail, H.players, H.accused)}`;
+      ${secret}</section>${tallyHtml(H.tally, null, H.players, H.accused)}`;
   if (ph === 'end') return resultHtml({ result: H.result, liarId: H.liarId, word: H.word, liarWord: H.liarWord, guess: H.guess }, H.players)
-      + `<div class="row" style="margin-bottom:12px"><button class="btn-primary" id="h-again">다음 라운드 (같은 설정)</button><button id="h-tolobby">대기실로 (설정 변경)</button></div>`
-      + tallyHtml(H.tally, H.voteDetail, H.players, H.accused);
+      + `<div class="row" style="margin-bottom:12px"><button class="btn-primary" id="h-again">🔁 다시하기 (주제 랜덤 · 점수 유지)</button><button id="h-newgame">⚙ 신규 게임 설정</button></div>`
+      + revealHtml(H.liarId, H.voteDetail, H.players, H.roundIds, null)
+      + tallyHtml(H.tally, null, H.players, H.accused);
   return '';
 }
 function bindHostMain(){
@@ -564,7 +644,7 @@ function bindHostMain(){
     on('s-time', e => H.settings.time = +e.target.value, 'onchange');
     on('s-custom', e => H.settings.custom = e.target.value, 'oninput');
     on('s-customname', e => H.settings.customName = e.target.value, 'oninput');
-    on('h-start', hostStartRound);
+    on('h-start', () => hostStartRound(false));
   }
   on('h-abort', () => { if (confirm('이번 라운드를 중단하고 대기실로 갈까요? (점수 변동 없음)')) hostLobby(); });
   on('h-prev', hostPrev); on('h-next', hostNext);
@@ -579,8 +659,11 @@ function bindHostMain(){
   on('h-tieliar', () => hostFinish('liar', '동점으로 라이어를 지목하지 못했어요.'));
   on('h-correct', () => hostFinish('liar', `라이어가 제시어 '${H.word}'를 맞혔어요!`));
   on('h-wrong', () => hostFinish('citizen', '라이어 검거 성공! 제시어도 맞히지 못했어요.'));
-  on('h-again', hostStartRound);
-  on('h-tolobby', hostLobby);
+  on('h-again', () => hostStartRound(true));
+  on('h-newgame', () => {
+    if (!confirm('점수를 모두 0으로 초기화하고 새 게임 설정 화면으로 갈까요?\n(점수를 이어가려면 취소하고 "다시하기"를 누르세요)')) return;
+    H.players.forEach(p => p.score = 0); H.used = {}; hostLobby();
+  });
 }
 function renderHost(){
   if (!H.built) return;
@@ -611,6 +694,15 @@ function renderHost(){
       ? `라이어의 답: <b>${esc(H.guess)}</b><div class="small" style="margin-top:6px">자동 판정: ${norm(H.guess) === norm(H.word) ? '✅ 제시어와 일치' : '❌ 제시어와 다름'}</div>`
       : '<span class="muted">라이어가 휴대폰에 답을 입력하는 중…</span>';
   }
+  // 하단 진행자 전용 바 (OBS에서 이 부분만 잘라내면 시청자에게는 안 보임)
+  const bar = byId('h-secretbar'), inGame = ph !== 'lobby';
+  bar.classList.toggle('hidden', !inGame);
+  byId('h-root').classList.toggle('has-bar', inGame);
+  if (inGame) bar.innerHTML = `<span class="sb-tag">진행자 전용</span>`
+    + `<span class="sb-liar"><span class="sb-k">라이어</span><b>${esc(hn(H.liarId))}</b></span>`
+    + `<span class="sb-word"><span class="sb-k">제시어</span><b>${esc(H.word)}</b></span>`
+    + (H.liarWord ? `<span><span class="sb-k">라이어 단어</span><b>${esc(H.liarWord)}</b></span>` : '');
+
   // 참가자 목록
   byId('h-count').textContent = `${onlineCount} 접속 / ${H.players.length}명 (최대 ${MAX_PLAYERS})`;
   byId('h-plist').innerHTML = H.players.length ? H.players.map(p => {
@@ -724,7 +816,7 @@ function buildPlayerSkeleton(){
     <div class="conn-warn hidden" id="p-connwarn"></div>
     <div id="p-role"></div>
     <div id="p-main"></div>
-    <details class="card"><summary>참가자 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
+    <details class="card"><summary>용의자 명단 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
       <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
   </div>`;
   on('p-leave', () => {
@@ -744,28 +836,29 @@ function playerTick(){
   el.classList.toggle('over', left <= 10000);
 }
 function roleHtml(s, inRound){
-  if (s.phase === 'lobby') return `<div class="card center"><div class="big-emoji">⏳</div><div>진행자가 게임을 시작하길 기다리는 중이에요</div></div>`;
+  if (s.phase === 'lobby') return `<div class="card center"><div class="label">대기 중</div><div style="font-family:var(--serif);font-size:20px;font-weight:800">수사반장이 사건을 열길 기다리는 중…</div></div>`;
   if (!inRound) return `<div class="card center muted">이번 라운드는 관전 중이에요. 다음 라운드부터 참여합니다.</div>`;
   const r = P.roleMsg;
   if (!r || r.round !== s.round) return `<div class="card center muted">제시어 받는 중…</div>`;
   let inner;
-  if (!P.revealed) inner = `<div class="reveal-hint">👆 눌러서 제시어 확인</div><div class="muted small">주변 사람이 보지 않게 확인하세요</div>`;
-  else if (r.word === null) inner = `<div class="role-liar">당신은 라이어입니다 🤫</div><div class="muted small">다른 사람들의 설명을 듣고 제시어를 추리하세요. 들키지 마세요!</div><div class="muted small" style="margin-top:10px">다시 누르면 가려집니다</div>`;
+  if (!P.revealed) inner = `<div class="reveal-hint">봉인된 파일 — 눌러서 열람</div><div class="muted small">주변 사람이 보지 않게 확인하세요</div>`;
+  else if (r.word === null) inner = `<div class="stamp">LIAR</div><div class="role-liar">당신이 라이어입니다</div><div class="muted small">다른 사람들의 설명을 듣고 제시어를 추리하세요. 들키지 마세요!</div><div class="muted small" style="margin-top:10px">다시 누르면 가려집니다</div>`;
   else inner = `<div class="muted small">제시어</div><div class="role-word">${esc(r.word)}</div><div class="muted small">다시 누르면 가려집니다</div>`;
-  return `<button class="role-card ${P.revealed ? 'open' : ''}" id="p-rolebtn"><div class="role-cat">주제 · <b style="color:var(--text)">${esc(r.category)}</b></div>${inner}</button>`;
+  return `<button class="role-card ${P.revealed ? 'open' : ''}" id="p-rolebtn"><span class="classified">기밀</span><div class="role-cat">주제 · <b style="color:var(--text)">${esc(r.category)}</b></div>${inner}</button>`;
 }
 function playerMainHtml(s, me, inRound){
   const L = s.players;
+  const rIds = L.filter(p => p.inRound).map(p => p.id);
   switch (s.phase){
     case 'lobby': return `<div class="card center"><div class="label">참가자</div><div class="bignum"><span id="p-lobbycount">0</span> <span class="muted" style="font-size:20px">/ ${MAX_PLAYERS}</span></div></div>`;
-    case 'speaking': return `<div class="card center"><div class="label">지금 설명할 차례</div><div class="speaker" id="p-speaker"></div><div id="p-myturn"></div></div>
-      <div class="card center"><div class="label">발언 순서</div><ol class="order" id="p-order"></ol></div>`;
-    case 'discuss': return `<div class="card center"><div class="label">자유 토론</div><div class="timer" id="p-timer"></div><div class="muted">누가 라이어인지 이야기 나눠 보세요</div></div>`;
+    case 'speaking': return `<div class="card center"><div class="label">증언 중</div><div class="speaker" id="p-speaker"></div><div id="p-myturn"></div></div>
+      <div class="card center"><div class="label">증언 순서</div><ol class="order" id="p-order"></ol></div>`;
+    case 'discuss': return `<div class="card center"><div class="label">심문 시간 · 자유 토론</div><div class="timer" id="p-timer"></div><div class="muted">누가 라이어인지 이야기 나눠 보세요</div></div>`;
     case 'vote': {
       if (!inRound) return `<div class="card center muted">투표가 진행 중이에요 (관전 중)</div>`;
       const cands = s.candidates.filter(id => id !== P.id);
       const re = s.candidates.length < L.filter(p => p.inRound).length;
-      return `<div class="card"><h3>🗳️ 라이어라고 생각하는 사람은?</h3>${re ? '<div class="muted small">동점자 재투표</div>' : ''}
+      return `<div class="card"><h3>라이어로 의심되는 사람을 지목하세요</h3>${re ? '<div class="muted small">동점자 재투표</div>' : ''}
         <div class="vote-grid">${cands.map(id => `<button class="vbtn" data-vote="${id}">${esc(nmFrom(L, id))}</button>`).join('')}</div>
         <div class="muted small center" id="p-votestatus" style="margin-top:10px"></div></div>`;
     }
@@ -773,16 +866,16 @@ function playerMainHtml(s, me, inRound){
     case 'guess': {
       const submitted = s.guess || (P.guessSent && P.guessSent.round === s.round ? P.guessSent.text : null);
       if (P.id === s.liarId){
-        if (submitted) return `<div class="card center"><div class="label">제출한 답</div><div class="big">${esc(submitted)}</div><div class="muted small" style="margin-top:8px">진행자의 판정을 기다리는 중…</div></div>`;
-        return `<div class="card center"><div class="role-liar" style="font-size:24px">들켰어요! 😱</div>
+        if (submitted) return `<div class="card center"><div class="label">제출한 답</div><div class="big">${esc(submitted)}</div><div class="muted small" style="margin-top:8px">진행자의 판정을 기다리는 중…</div></div>` + revealHtml(s.liarId, s.voteDetail, L, rIds, P.id);
+        return `<div class="card center"><div class="stamp red">발 각</div><div class="role-liar" style="font-size:24px;color:#e0474f">정체가 들통났습니다</div>
           <div>${s.mode === 'fool' ? '사실 당신이 <b>바보 라이어</b>였어요. 받은 단어는 다른 단어였답니다.<br>' : ''}마지막 기회! 제시어를 맞히면 라이어가 이겨요.</div>
           <input id="p-guess" maxlength="30" placeholder="제시어 입력" style="margin-top:12px;text-align:center;font-size:18px">
-          <button class="btn-primary wide" id="p-guessbtn" style="margin-top:8px">제출</button></div>`;
+          <button class="btn-primary wide" id="p-guessbtn" style="margin-top:8px">제출</button></div>` + revealHtml(s.liarId, s.voteDetail, L, rIds, P.id);
       }
-      return `<div class="card center"><div class="label">가장 많이 지목된 사람</div><div class="speaker">${esc(nmFrom(L, s.accused))}</div><div class="ok-text">라이어가 맞습니다! 🎯</div>
-        <div class="muted" style="margin-top:6px">${submitted ? `라이어의 답: <b style="color:var(--text)">${esc(submitted)}</b> — 진행자 판정 중` : '라이어가 제시어를 맞히는 중…'}</div></div>${tallyHtml(s.tally, s.voteDetail, L, s.accused)}`;
+      return revealHtml(s.liarId, s.voteDetail, L, rIds, P.id) + `<div class="card center"><div class="stamp red">발 각</div><div class="ok-text">최다 지목자가 라이어였습니다!</div>
+        <div class="muted" style="margin-top:6px">${submitted ? `라이어의 답: <b style="color:var(--text)">${esc(submitted)}</b> — 진행자 판정 중` : '마지막 기회 — 라이어가 제시어를 맞히는 중…'}</div></div>${tallyHtml(s.tally, null, L, s.accused)}`;
     }
-    case 'end': return resultHtml(s, L) + tallyHtml(s.tally, s.voteDetail, L, s.accused) + `<div class="muted small center">진행자가 다음 라운드를 시작하길 기다리는 중…</div>`;
+    case 'end': return resultHtml(s, L) + revealHtml(s.liarId, s.voteDetail, L, rIds, P.id) + tallyHtml(s.tally, null, L, s.accused) + `<div class="muted small center">진행자가 다음 라운드를 시작하길 기다리는 중…</div>`;
   }
   return '';
 }
@@ -803,7 +896,7 @@ function updatePlayerMain(s){
   if (s.phase === 'speaking'){
     const cur = s.order[s.speakIdx];
     byId('p-speaker').textContent = nmFrom(L, cur);
-    byId('p-myturn').innerHTML = cur === P.id ? '<div class="myturn">🎤 내 차례! 제시어를 한 문장으로 설명하세요<br><span class="small" style="font-weight:400">너무 쉽게 말하면 라이어가 눈치채요</span></div>' : '';
+    byId('p-myturn').innerHTML = cur === P.id ? '<div class="myturn">당신의 증언 차례 — 제시어를 한 문장으로 설명하세요<br><span class="small" style="font-weight:400">너무 쉽게 말하면 라이어가 눈치채요</span></div>' : '';
     byId('p-order').innerHTML = orderHtml(s.order, s.speakIdx, L);
   }
   if (s.phase === 'discuss') playerTick();
