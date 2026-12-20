@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>라이어 게임</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.55;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;min-height:100dvh}
+#app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:16px}
+h1,h2,h3{margin:0 0 10px;font-family:var(--display);font-weight:var(--dw);line-height:1.2}
+h3{font-size:19px}
+:focus-visible{outline:2px solid var(--hl);outline-offset:2px}
+button{font:inherit;font-weight:700;color:var(--text);background:var(--panel2);border:1.5px solid var(--line);border-radius:var(--r);padding:11px 16px;cursor:pointer;transition:background-color .15s,border-color .15s,transform .05s}
+button:hover{border-color:var(--hl)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:800}
+.btn-primary:hover{border-color:var(--accent);filter:brightness(1.08)}
+.btn-ok{background:var(--ok);border-color:var(--ok);color:var(--ok-ink);font-weight:800}
+.wide{width:100%}
+.small-btn{padding:6px 10px;font-size:13px}
+input,select,textarea{font:inherit;color:var(--text);background:var(--field);border:1.5px solid var(--line);border-radius:var(--r);padding:11px 12px;width:100%}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hl)}
+.card{position:relative;background:var(--panel);border:1.5px solid var(--line);border-radius:var(--r2);padding:18px;margin-bottom:12px}
+.center{text-align:center}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.label{font-size:13px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.field{display:block;margin-bottom:12px}
+.field>span{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.row>button{flex:1;min-width:120px}
+.error{color:var(--danger);font-size:14px;font-weight:700;margin-top:10px;min-height:1em}
+.hidden{display:none!important}
+.kicker{font-size:14px;font-weight:700;color:var(--hl)}
+/* 첫 화면 */
+.home{max-width:440px;margin:4vh auto 0}
+.home .logo svg{width:84px;height:84px;display:block}
+.home h1{font-size:48px;margin:6px 0 4px}
+.home>p{margin:0 0 22px;font-size:14px}
+.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0}
+.divider:before,.divider:after{content:"";flex:1;height:1.5px;background:var(--line)}
+#j-code{font-family:var(--display);font-weight:var(--dw);letter-spacing:8px;font-size:24px;text-align:center;color:var(--hl);text-transform:uppercase}
+.back-home{display:inline-block;font-size:13px;font-weight:700;color:var(--muted);text-decoration:none;margin-bottom:18px}
+.back-home:hover{color:var(--hl)}
+/* 상단 */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1.5px solid var(--line)}
+.brand{font-family:var(--display);font-weight:var(--dw);font-size:22px;display:flex;align-items:center;gap:8px}
+.brand svg{width:30px;height:30px;flex:none}
+.tag{font-family:var(--body);font-size:12px;font-weight:800;background:var(--hl);color:var(--hl-ink);padding:2px 8px;border-radius:3px}
+.top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.code-pill{font-family:var(--display);font-weight:var(--dw);background:var(--field);border:1.5px solid var(--line);border-radius:var(--r);padding:3px 10px;letter-spacing:4px;color:var(--hl)}
+.snd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.snd input[type=range]{width:90px;padding:0;border:none;background:none;accent-color:var(--hl)}
+.small-btn.off{opacity:.5}
+/* 진행자 */
+.host-grid{display:grid;grid-template-columns:1fr 320px;gap:14px;align-items:start}
+@media (max-width:820px){.host-grid{grid-template-columns:1fr}}
+.join-card{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.qr{background:#fff;border-radius:var(--r);padding:8px;width:180px;height:180px;flex:none}
+.qr svg{width:100%;height:100%;display:block}
+.join-info{flex:1;min-width:200px}
+.bigcode{font-family:var(--display);font-weight:var(--dw);font-size:58px;letter-spacing:10px;color:var(--hl);line-height:1.1;margin:2px 0 10px}
+.url{word-break:break-all;font-size:12px;color:var(--muted);margin:4px 0 10px}
+.side-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.plist{list-style:none;margin:0 0 12px;padding:0;max-height:52vh;overflow:auto}
+.plist li{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.plist li.off .pname,.plist li.dead .pname{color:var(--muted);text-decoration:line-through}
+.pname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
+.dot.on{background:var(--ok)}
+.score{font-family:var(--display);font-weight:var(--dw);font-variant-numeric:tabular-nums;color:var(--hl);font-size:17px}
+.badge{font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
+.badge.ok{border-color:var(--ok);color:var(--ok)}
+.badge.dead{border-color:var(--danger);color:var(--danger)}
+.x{padding:2px 8px;font-size:12px;background:transparent}
+.round-info{font-size:13px;color:var(--muted);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.round-info b{color:var(--text)}
+.speaker{font-family:var(--display);font-weight:var(--dw);font-size:54px;margin:6px 0;word-break:break-all;line-height:1.15}
+.timer{font-family:var(--display);font-weight:var(--dw);font-size:92px;font-variant-numeric:tabular-nums;margin:4px 0;color:var(--hl);line-height:1}
+.timer.over{color:var(--danger);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.45}}
+.bignum{font-family:var(--display);font-weight:var(--dw);font-size:58px;font-variant-numeric:tabular-nums;color:var(--hl);line-height:1.1}
+.order{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;counter-reset:o}
+.order li{counter-increment:o;background:var(--field);border:1.5px solid var(--line);border-radius:var(--r);padding:5px 11px;font-size:14px;font-weight:700}
+.order li:before{content:counter(o) ". ";color:var(--muted);font-weight:400}
+.order li.done{opacity:.35;text-decoration:line-through}
+.order li.cur{background:var(--hl);border-color:var(--hl);color:var(--hl-ink)}
+.order li.cur:before{color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0}
+.chip{font-size:13px;border:1px dashed var(--line);border-radius:var(--r);padding:3px 10px;color:var(--muted)}
+.ok-text{font-family:var(--display);font-weight:var(--dw);color:var(--danger);font-size:26px}
+.guess-box{margin:14px 0;padding:14px;border:1.5px dashed var(--line);border-radius:var(--r);font-size:18px;background:var(--field)}
+/* 투표 결과 */
+.tally{display:flex;flex-direction:column;gap:7px;text-align:left}
+.trow{display:grid;grid-template-columns:110px 1fr 30px;gap:8px;align-items:center;font-size:14px}
+.trow.hl .tname{color:var(--danger);font-weight:800}
+.tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbar{height:12px;background:var(--field);border-radius:2px;overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--muted)}
+.trow.hl .tbar i{background:var(--danger)}
+.tcnt{font-family:var(--display);font-weight:var(--dw);text-align:right;font-variant-numeric:tabular-nums}
+.vdetail{margin-top:10px;font-size:13px;color:var(--muted);text-align:left}
+.vdetail ul{columns:2;padding-left:18px}
+/* 결과 */
+.result-title{font-family:var(--display);font-weight:var(--dw);font-size:38px;margin:6px 0;line-height:1.2;word-break:keep-all}
+.result.liar{border-color:var(--danger);border-width:2px}
+.result.citizen{border-color:var(--ok);border-width:2px}
+.stamp{display:inline-block;font-family:var(--display);font-weight:var(--dw);font-size:30px;letter-spacing:10px;padding:4px 6px 4px 16px;border:4px solid currentColor;border-radius:4px;transform:rotate(-6deg);margin:8px 0 4px;animation:stampIn .3s ease-out both}
+.stamp.red{color:var(--danger)}
+.stamp.green{color:var(--ok)}
+@keyframes stampIn{from{transform:rotate(-6deg) scale(2);opacity:0}to{transform:rotate(-6deg) scale(1);opacity:1}}
+.reveal-grid{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.reveal-grid>div{background:var(--paper);color:var(--ink);border-radius:var(--r);padding:10px 16px;min-width:120px}
+.reveal-grid .label{color:var(--ink);opacity:.6}
+.big{font-family:var(--display);font-weight:var(--dw);font-size:24px;word-break:break-all}
+.pts-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+@media (max-width:520px){.pts-grid{grid-template-columns:1fr}}
+.pts-list{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
+/* 참가자 */
+.player{max-width:520px;margin:0 auto}
+.vote-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+.vbtn{padding:14px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--field)}
+.vbtn.sel{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.myturn{margin-top:12px;border:2px solid var(--hl);color:var(--hl);border-radius:var(--r);padding:10px;font-weight:800}
+.conn-warn{background:var(--danger);color:#fff;border-radius:var(--r);padding:8px 12px;font-size:14px;font-weight:700;margin-bottom:10px;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal-box{background:var(--panel);border:1.5px solid var(--line);border-radius:var(--r2);padding:24px;text-align:center;max-width:420px;width:100%}
+.modal-box .qr{width:280px;height:280px;margin:0 auto 14px}
+.warn{border:1.5px dashed var(--hl);color:var(--hl);border-radius:var(--r);padding:10px 12px;font-size:13px;margin-bottom:12px}
+.plist-player{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.plist-player li{border:1px solid var(--line);border-radius:var(--r);padding:3px 10px;font-size:13px}
+.plist-player li.me{border-color:var(--hl);color:var(--hl)}
+.plist-player li.off{opacity:.4}
+details summary{cursor:pointer;font-weight:700}
+/* 진행자 전용 하단 바 (OBS에서 잘라낼 영역 — 일부러 경고색 유지) */
+.secretbar{position:fixed;left:0;right:0;bottom:0;height:72px;background:repeating-linear-gradient(-45deg,#3a0d12 0 14px,#2d0a0e 14px 28px);border-top:3px solid #e0442f;display:flex;align-items:center;justify-content:center;gap:28px;padding:0 16px;font-size:20px;z-index:40;white-space:nowrap;overflow:hidden;color:#fff;font-family:var(--body)}
+.secretbar .sb-tag{font-size:12px;font-weight:800;background:#e0442f;color:#fff;padding:2px 8px;border-radius:3px}
+.secretbar .sb-k{color:#f3b9b0;font-size:13px;margin-right:6px}
+.secretbar b{font-family:var(--display);font-weight:var(--dw);font-size:24px}
+.secretbar .sb-liar b{color:#ff8a7a}
+.secretbar .sb-word b{color:#ffd34d}
+#h-root.has-bar{padding-bottom:90px}
+/* 정체 공개 */
+.reveal-panel{border-color:var(--danger);border-width:2px}
+.liar-name{font-family:var(--display);font-weight:var(--dw);font-size:60px;color:var(--danger);line-height:1.15;margin:2px 0 6px;word-break:break-all}
+.reveal-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;text-align:left}
+@media (max-width:520px){.reveal-cols{grid-template-columns:1fr}}
+.rcol{border:1.5px solid;border-radius:var(--r);padding:12px}
+.rcol.ok{border-color:var(--ok)}
+.rcol.bad{border-color:var(--danger)}
+.rcol-h{font-size:13px;font-weight:700;margin-bottom:8px}
+.rcol.ok .rcol-h{color:var(--ok)}
+.rcol.bad .rcol-h{color:var(--danger)}
+.rcol-h b{font-family:var(--display);font-weight:var(--dw);font-size:22px}
+.rnames{display:flex;flex-wrap:wrap;gap:6px}
+.rname{font-size:14px;padding:3px 9px;border-radius:var(--r);background:var(--field);border:1px solid var(--line)}
+.rname small{color:var(--muted)}
+.rname.me{border-color:var(--hl);color:var(--hl)}
+.mine{display:inline-block;margin:4px 0 2px;padding:6px 14px;border-radius:var(--r);font-weight:800;border:1.5px solid var(--line);color:var(--muted)}
+.mine.ok{border-color:var(--ok);color:var(--ok)}
+.mine.bad{border-color:var(--danger);color:var(--danger)}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:var(--r);font-size:14px;font-weight:700;z-index:60;max-width:90vw;text-align:center}
+/* 채팅 */
+.chat-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.chat-head h3{margin:0}
+.chatlog{height:220px;overflow-y:auto;background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:8px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.chatlog .cl{word-break:break-all;line-height:1.45}
+.chatlog .cl b{margin-right:5px}
+.chatlog .cl.me b{color:var(--hl)}
+.chatlog .cl.host{color:var(--hl)}
+.chatlog .cl.sys{color:var(--muted);font-size:12px;text-align:center}
+.chat-form{display:flex;gap:6px;margin-top:8px}
+.chat-form input{padding:9px 10px}
+.chat-form button{flex:none}
+.chat-off{color:var(--muted);font-size:13px;text-align:center;padding:8px 0}
+.btn-on{border-color:var(--ok);color:var(--ok)}
+.btn-off{border-color:var(--danger);color:var(--danger)}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+/* ===== 라이어 게임 테마: 취조실 — 콘크리트, 경고 테이프, 거짓말 탐지기 ===== */
+:root{
+  --bg:#2a2f2c;--panel:#333a36;--panel2:#3c443f;--field:#222724;--line:#4b5550;
+  --text:#f1ecdf;--muted:#a4aca5;
+  --accent:#f5c518;--accent-ink:#171917;--hl:#f5c518;--hl-ink:#171917;
+  --danger:#ff5a3c;--ok:#8bd17c;--ok-ink:#122011;--paper:#f1ecdf;--ink:#1b1d1b;
+  --display:"Black Han Sans","Gothic A1",sans-serif;--dw:400;
+  --body:"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --r:3px;--r2:4px;
+  --tape:repeating-linear-gradient(-45deg,#f5c518 0 12px,#171917 12px 24px);
+}
+body{background-color:var(--bg);
+  background-image:radial-gradient(ellipse 60% 45% at 50% 0,rgba(255,240,200,.10),transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-attachment:fixed}
+/* 경고 테이프 */
+.tape{height:12px;background:var(--tape);border-radius:1px}
+.home>.card{padding-top:30px;overflow:hidden}
+.home>.card:before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:var(--tape)}
+.topbar{border-bottom:none;position:relative;padding-bottom:18px}
+.topbar:after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--tape);opacity:.9}
+/* 거짓말 탐지기 그래프 */
+.polygraph{display:block;width:100%;height:46px;margin:4px 0 10px}
+.polygraph path{fill:none;stroke:var(--ok);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.polygraph .spike{stroke:var(--danger)}
+.polygraph .base{stroke:var(--line);stroke-width:1;stroke-dasharray:2 4}
+.home h1{font-size:54px;letter-spacing:1px}
+.home .kicker{color:var(--muted)}
+/* 진술서 카드 (역할 카드) */
+.role-card{position:relative;display:block;width:100%;min-height:200px;border-radius:2px;padding:34px 20px 20px;margin:12px 0 14px;text-align:center;color:var(--ink);border:none;
+  background:var(--paper);box-shadow:0 12px 26px rgba(0,0,0,.45);
+  background-image:repeating-linear-gradient(transparent 0 27px,rgba(40,60,90,.12) 27px 28px)}
+.role-card:hover{background-color:#f6f2e7}
+.role-card:before{content:"";position:absolute;left:-6px;right:-6px;top:10px;height:14px;background:var(--tape);transform:rotate(-1.2deg)}
+.role-card .classified{position:absolute;top:34px;right:14px;font-size:12px;font-weight:800;color:#c23a22;border:2px solid #c23a22;padding:1px 6px;transform:rotate(7deg)}
+.role-cat{font-size:13px;font-weight:700;color:#5d625e;margin-bottom:12px}
+.role-cat b{color:var(--ink)!important}
+.reveal-hint{font-family:var(--display);font-size:26px;margin:22px 0 6px}
+.role-card .muted{color:#6c716d}
+.role-word{font-family:var(--display);font-size:50px;color:var(--ink);margin:4px 0 10px;word-break:break-all;line-height:1.1}
+.role-liar{font-family:var(--display);font-size:32px;color:#c23a22;margin:8px 0}
+.role-card .stamp{font-size:42px;letter-spacing:12px;color:#c23a22;border-width:5px;margin:6px 0 10px}
+.vbtn.sel{box-shadow:0 0 0 3px rgba(245,197,24,.25)}
+.order li.cur{box-shadow:0 0 0 3px rgba(245,197,24,.25)}
+.speaker{color:var(--paper)}
+.liar-name{letter-spacing:1px}
+.result-title{font-size:40px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ============================================================
+   사운드 엔진 — 음원 파일 없이 Web Audio로 배경음악·효과음을 직접 합성합니다.
+   (저작권 걱정 없음, 추가 파일 없음)
+   ============================================================ */
+const SND = (() => {
+  const S = Object.assign({ bgm: true, sfx: true, vol: 0.6, phone: false },
+    (() => { try { return JSON.parse(localStorage.getItem('game_audio') || '{}'); } catch(e){ return {}; } })());
+  let ctx = null, master, bgmBus, sfxBus, verbIn, noiseBuf, cur = null, want = null, timer = null, step = 0, nextT = 0;
+  const BGM_LEVEL = 0.5;
+  const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
+  const save = () => { try { localStorage.setItem('game_audio', JSON.stringify(S)); } catch(e){} };
+
+  function init(){
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = S.vol;
+    const comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+    bgmBus = ctx.createGain(); bgmBus.gain.value = S.bgm ? BGM_LEVEL : 0; bgmBus.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = S.sfx ? 1 : 0; sfxBus.connect(master);
+    // 간단한 공간감(에코)
+    verbIn = ctx.createDelay(1); verbIn.delayTime.value = 0.27;
+    const fb = ctx.createGain(); fb.gain.value = 0.32;
+    const vf = ctx.createBiquadFilter(); vf.type = 'lowpass'; vf.frequency.value = 2200;
+    const wet = ctx.createGain(); wet.gain.value = 0.35;
+    verbIn.connect(vf); vf.connect(fb); fb.connect(verbIn); vf.connect(wet); wet.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return true;
+  }
+  function unlock(){
+    if (!init()) return;
+    if (ctx.state !== 'running') ctx.resume().then(() => { if (want !== cur) bgm(want); }, () => {});
+    else if (want !== cur) bgm(want);
+  }
+  function env(g, t, dur, v, o){
+    const a = o.a || 0.005;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(v, t + a);
+    if (o.hold) g.gain.setValueAtTime(v, t + a + (dur - a) * o.hold);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  function out(node, dest, o){
+    let n = node;
+    if (o.lp || o.hp || o.bp){
+      const f = ctx.createBiquadFilter();
+      f.type = o.lp ? 'lowpass' : o.hp ? 'highpass' : 'bandpass';
+      f.frequency.value = o.lp || o.hp || o.bp; f.Q.value = o.q || 0.8;
+      n.connect(f); n = f;
+    }
+    n.connect(dest);
+    if (o.verb) n.connect(verbIn);
+  }
+  // 음 하나: f(Hz), t(시작), dur(길이)
+  function tone(dest, f, t, dur, o = {}){
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, t);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || dur));
+    env(g, t, dur, o.vol == null ? 0.2 : o.vol, o);
+    osc.connect(g); out(g, dest, o);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  function noise(dest, t, dur, o = {}){
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = noiseBuf;
+    env(g, t, dur, o.vol == null ? 0.1 : o.vol, o);
+    src.connect(g); out(g, dest, o);
+    src.start(t, Math.random() * 1.5, dur + 0.05);
+  }
+  const N = (dest, n, t, dur, o) => tone(dest, mtof(n), t, dur, o);
+  const chance = p => Math.random() < p;
+
+  /* ---------------- 배경음악 ---------------- */
+  const B = () => bgmBus;
+  const TR = {
+    // 라이어 대기실: 느긋한 탐정 재즈 (워킹 베이스 + 부드러운 화음 + 비브라폰)
+    jazz: { bpm: 96, div: 2, play(s, t, sd){
+      const ch = [[62,65,69,72],[58,62,65,69],[55,58,62,65],[57,61,64,67]];
+      const bass = [[38,41,45,36],[34,38,41,33],[31,34,38,37],[33,37,40,37]];
+      const bar = Math.floor(s / 8) % 4, i = s % 8, tt = t + (s % 2 ? sd * 0.3 : 0);
+      if (i % 2 === 0) N(B(), bass[bar][i / 2], tt, sd * 1.8, { type: 'triangle', vol: 0.3, lp: 700 });
+      if (i === 0) ch[bar].forEach(n => N(B(), n, tt, sd * 7.5, { type: 'triangle', vol: 0.045, a: 0.04, hold: 0.4, lp: 1800, verb: true }));
+      if (i === 2 || i === 6) noise(B(), tt, 0.09, { vol: 0.05, hp: 6000 });
+      if (i % 2 === 1) noise(B(), tt, 0.04, { vol: 0.025, hp: 8000 });
+      if (chance(i % 2 ? 0.28 : 0.12)) N(B(), pick_([74,77,79,81,84,86]), tt, sd * 2.5, { vol: 0.07, verb: true });
+    }},
+    // 라이어 증언: 시계 초침 + 잔잔한 드론
+    think: { bpm: 100, div: 2, play(s, t, sd){
+      tone(B(), s % 2 ? 1250 : 1750, t, 0.03, { vol: 0.035 });
+      if (s % 16 === 0){ N(B(), 38, t, sd * 16, { vol: 0.08, a: 0.5, hold: 0.7 }); N(B(), 45, t, sd * 16, { vol: 0.04, a: 0.5, hold: 0.7 }); }
+      if (chance(0.1)) N(B(), pick_([62,65,67,69,72]), t, sd * 3, { type: 'triangle', vol: 0.05, lp: 2000, verb: true });
+    }},
+    // 라이어 토론: 긴장감 있는 펄스
+    tense: { bpm: 128, div: 2, play(s, t, sd){
+      const line = [38,38,38,38,38,38,39,38, 38,38,38,38,41,40,39,38];
+      N(B(), line[s % 16], t, sd * 0.9, { type: 'sawtooth', vol: 0.12, lp: 550 });
+      if (s % 2 === 0) tone(B(), 110, t, 0.16, { to: 45, vol: 0.32 });
+      else noise(B(), t, 0.05, { vol: 0.04, hp: 7000 });
+      if (s % 8 === 0) [62,65,68].forEach(n => N(B(), n, t, sd * 2, { type: 'sawtooth', vol: 0.025, lp: 1300 }));
+    }},
+    // 투표: 떨리는 현악 + 팀파니
+    suspense: { bpm: 66, div: 4, play(s, t, sd){
+      const set = Math.floor(s / 32) % 2 ? [49,52,55] : [50,53,57];
+      set.forEach(n => N(B(), n, t, sd * 1.1, { type: 'sawtooth', vol: 0.022, lp: 900 }));
+      if (s % 16 === 0){ tone(B(), 73, t, 1.2, { to: 58, vol: 0.4 }); noise(B(), t, 0.3, { vol: 0.08, lp: 300 }); }
+    }},
+    // 정체 발각·최후 변론: 심장 박동
+    heartbeat: { bpm: 60, div: 4, play(s, t, sd){
+      if (s % 4 === 0) tone(B(), 70, t, 0.18, { to: 40, vol: 0.55 });
+      if (s % 4 === 1) tone(B(), 62, t, 0.16, { to: 38, vol: 0.35 });
+      if (s % 16 === 0) tone(B(), 1046, t, 4, { vol: 0.018, a: 1.5, hold: 0.4 });
+    }},
+    // 마피아 대기실: 어두운 왈츠 (오르골 멜로디)
+    waltz: { bpm: 140, div: 1, play(s, t, sd){
+      const chords = [[57,60,64],[57,60,64],[50,53,57],[50,53,57],[52,56,59],[52,56,59],[57,60,64],[52,56,62]];
+      const roots = [45,45,38,38,40,40,45,40];
+      const mel = [76,null,77, 76,null,72, 74,null,77, 74,null,69, 71,null,74, 68,null,71, 69,null,72, 71,null,68];
+      const bar = Math.floor(s / 3) % 8, b = s % 3;
+      if (b === 0) N(B(), roots[bar], t, sd * 2.5, { type: 'triangle', vol: 0.28, lp: 700 });
+      else chords[bar].forEach(n => N(B(), n, t, sd * 0.7, { type: 'triangle', vol: 0.03, lp: 1500 }));
+      const m = mel[(s % 24)];
+      if (m){ N(B(), m, t, 0.9, { vol: 0.07, verb: true }); N(B(), m + 12, t, 0.5, { vol: 0.02 }); }
+    }},
+    // 마피아 밤: 낮은 드론 + 바람 + 귀뚜라미 + 부엉이
+    night: { bpm: 60, div: 2, play(s, t, sd){
+      if (s % 16 === 0){ N(B(), 33, t, sd * 16, { vol: 0.12, a: 1.5, hold: 0.7 }); N(B(), 40, t, sd * 16, { vol: 0.05, a: 2, hold: 0.6 }); }
+      if (s % 8 === 0) noise(B(), t, sd * 8, { vol: 0.04, a: sd * 3, bp: 300 + Math.random() * 500, q: 1.5 });
+      if (chance(0.3)) [0, 0.06, 0.12].forEach(o => tone(B(), 4200, t + o, 0.035, { vol: 0.01 }));
+      if (chance(0.025)){ tone(B(), 392, t, 0.45, { to: 370, vol: 0.05, a: 0.05 }); tone(B(), 370, t + 0.6, 0.7, { to: 330, vol: 0.05, a: 0.05 }); }
+    }},
+    // 마피아 낮: 밝은 아르페지오 + 새소리
+    day: { bpm: 100, div: 2, play(s, t, sd){
+      const ch = [[60,64,67,72],[57,60,64,69],[53,57,60,65],[55,59,62,67]];
+      const c = ch[Math.floor(s / 8) % 4], i = s % 8;
+      N(B(), c[i % 4] + (i >= 4 ? 12 : 0), t, 0.35, { type: 'triangle', vol: 0.06, lp: 2600 });
+      if (i === 0) N(B(), c[0] - 24, t, sd * 7, { vol: 0.14, hold: 0.3 });
+      if (chance(0.05)){ tone(B(), 2600, t, 0.08, { to: 3600, vol: 0.02 }); tone(B(), 3000, t + 0.12, 0.08, { to: 3800, vol: 0.02 }); }
+    }}
+  };
+  function sched(){
+    if (!ctx || !cur || !TR[cur]) return;
+    const tr = TR[cur], sd = 60 / tr.bpm / tr.div;
+    if (nextT < ctx.currentTime - 0.5) nextT = ctx.currentTime + 0.05;   // 탭이 잠시 멈췄다 돌아온 경우
+    while (nextT < ctx.currentTime + 0.2){ try { tr.play(step, nextT, sd); } catch(e){} nextT += sd; step++; }
+  }
+  function bgm(name){
+    want = name || null;
+    if (!ctx) return;
+    if (ctx.state !== 'running'){ ctx.resume().then(() => { if (ctx.state === 'running' && want !== cur) bgm(want); }, () => {}); return; }
+    if (want === cur) return;
+    cur = want; step = 0; nextT = ctx.currentTime + 0.15;
+    const now = ctx.currentTime;
+    bgmBus.gain.cancelScheduledValues(now);
+    bgmBus.gain.setValueAtTime(0.0001, now);
+    bgmBus.gain.linearRampToValueAtTime(S.bgm ? BGM_LEVEL : 0, now + 1);
+    if (cur && !timer) timer = setInterval(sched, 30);
+    if (!cur && timer){ clearInterval(timer); timer = null; }
+  }
+
+  /* ---------------- 효과음 ---------------- */
+  const X = () => sfxBus;
+  const gong = (t, f, v) => [1, 2.4, 3.9, 5.6].forEach((m, i) => tone(X(), f * m, t, 3.5 - i * 0.5, { vol: v * [1, .4, .2, .1][i], verb: true }));
+  const timp = (t, v) => { tone(X(), 75, t, 0.9, { to: 55, vol: v }); noise(X(), t, 0.2, { vol: v * 0.2, lp: 400 }); };
+  const FX = {
+    join(t){ tone(X(), 880, t, 0.2, { vol: 0.13 }); tone(X(), 1320, t + 0.09, 0.3, { vol: 0.13, verb: true }); },
+    tick(t){ tone(X(), 1500, t, 0.05, { vol: 0.12 }); },
+    blip(t){ tone(X(), 660, t, 0.08, { vol: 0.07 }); },
+    buzzer(t){ [110, 116].forEach(f => tone(X(), f, t, 0.75, { type: 'sawtooth', vol: 0.14, lp: 900, hold: 0.7 })); },
+    start(t){ noise(X(), t, 0.55, { vol: 0.15, a: 0.4, bp: 1200, q: 0.6 }); tone(X(), 90, t + 0.45, 0.6, { to: 40, vol: 0.5 });
+      [50,57,62].forEach(n => N(X(), n, t + 0.45, 1.3, { type: 'sawtooth', vol: 0.05, lp: 1500, verb: true })); },
+    next(t){ tone(X(), 988, t, 0.15, { type: 'triangle', vol: 0.1 }); tone(X(), 1318, t + 0.07, 0.2, { type: 'triangle', vol: 0.1 }); },
+    gong(t){ gong(t, 98, 0.3); },
+    alert(t){ [880, 660, 880, 660].forEach((f, i) => tone(X(), f, t + i * 0.13, 0.12, { type: 'triangle', vol: 0.1 })); },
+    tie(t){ tone(X(), 440, t, 0.3, { type: 'triangle', to: 415, vol: 0.1 }); tone(X(), 392, t + 0.32, 0.5, { type: 'triangle', to: 370, vol: 0.1 }); },
+    caught(t){ noise(X(), t, 0.15, { vol: 0.4, lp: 1500 }); tone(X(), 60, t, 0.4, { to: 35, vol: 0.5 });
+      [50,51,56].forEach(n => N(X(), n, t + 0.02, 1, { type: 'sawtooth', vol: 0.06, lp: 2000, verb: true })); },
+    ding(t){ tone(X(), 1318, t, 0.7, { vol: 0.14, verb: true }); },
+    fanfare(t){ [72,76,79].forEach((n, i) => N(X(), n, t + i * 0.12, 0.2, { type: 'triangle', vol: 0.12 }));
+      [72,76,79,84].forEach(n => N(X(), n, t + 0.36, 1.4, { type: 'sawtooth', vol: 0.045, lp: 3000, hold: 0.4, verb: true })); timp(t + 0.36, 0.4); },
+    liarwin(t){ [67,66,65,64].forEach((n, i) => N(X(), n, t + i * 0.15, 0.16, { type: 'triangle', vol: 0.11 }));
+      N(X(), 43, t + 0.65, 0.9, { type: 'sawtooth', vol: 0.1, lp: 600 }); noise(X(), t + 0.95, 0.5, { vol: 0.07, hp: 6000 }); },
+    nightfall(t){ gong(t, 73, 0.32); noise(X(), t, 2.5, { vol: 0.05, a: 0.8, bp: 400, q: 1.2 }); },
+    dawn(t){ [79,84,88].forEach((n, i) => { N(X(), n, t + i * 0.25, 1.5, { vol: 0.09, verb: true }); tone(X(), mtof(n) * 2.76, t + i * 0.25, 0.6, { vol: 0.02 }); }); },
+    death(t){ tone(X(), 55, t, 0.7, { to: 30, vol: 0.55 }); [45,46,52].forEach(n => N(X(), n, t, 1.7, { type: 'sawtooth', vol: 0.06, lp: 800, verb: true })); },
+    saved(t){ [72,76,79,84,88].forEach((n, i) => N(X(), n, t + i * 0.07, 0.45, { type: 'triangle', vol: 0.07, verb: true })); },
+    gavel(t){ [0, 0.28].forEach(o => { noise(X(), t + o, 0.08, { vol: 0.5, bp: 900, q: 3 }); tone(X(), 180, t + o, 0.12, { to: 120, vol: 0.3 }); }); },
+    mafiawin(t){ for (let i = 0; i < 10; i++) tone(X(), 70, t + i * 0.05, 0.1, { vol: 0.12 }); timp(t + 0.5, 0.5);
+      [45,48,52].forEach(n => N(X(), n, t + 0.5, 2, { type: 'sawtooth', vol: 0.08, lp: 900, hold: 0.4, verb: true })); }
+  };
+  function sfx(name, delay){
+    if (!ctx || ctx.state !== 'running' || !FX[name]) return;
+    FX[name](ctx.currentTime + 0.02 + (delay || 0));
+  }
+  function setBgm(v){ S.bgm = v; save(); if (ctx){ bgmBus.gain.cancelScheduledValues(ctx.currentTime); bgmBus.gain.setTargetAtTime(v ? BGM_LEVEL : 0, ctx.currentTime, 0.2); } }
+  function setSfx(v){ S.sfx = v; save(); if (ctx) sfxBus.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05); }
+  function setVol(v){ S.vol = v; save(); if (ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
+  function setPhone(v){ S.phone = v; save(); }
+  // 효과음 여러 개를 1.1초 간격으로 차례로
+  function cues(list){ (list || []).filter(Boolean).forEach((n, i) => sfx(n, i * 1.1)); }
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('keydown', unlock, true);
+  return { S, unlock, bgm, sfx, cues, setBgm, setSfx, setVol, setPhone };
+})();
+const pick_ = a => a[Math.floor(Math.random() * a.length)];
+</script>
+<script>
+'use strict';
+/* ============================================================
+   라이어 게임 — 진행자 1명 + 참가자 최대 20명
+   진행자 브라우저가 서버 역할을 하고, 참가자는 PeerJS(WebRTC)로 직접 연결됩니다.
+   별도 서버 없이 GitHub Pages 같은 정적 호스팅에서 동작합니다.
+   ============================================================ */
+const POINTS = { escape: 3, guess: 3, vote: 1, team: 1 };   // 고정 점수 규칙
+const PREFIX = 'liargame-kr-v1-';   // 다른 사람의 게임과 방 ID가 겹치지 않게 하는 접두어
+const MAX_PLAYERS = 20;
+const MIN_PLAYERS = 3;
+
+const WORDS = {
+  '음식': ['김치찌개','된장찌개','비빔밥','불고기','삼겹살','떡볶이','순대','라면','짜장면','짬뽕','탕수육','치킨','피자','햄버거','초밥','냉면','칼국수','김밥','만두','갈비탕','삼계탕','족발','보쌈','파스타','스테이크','카레','돈까스','우동','마라탕','붕어빵','호떡','아이스크림','샌드위치','쌀국수','감자탕','부대찌개','순두부찌개','김치볶음밥','잡채','닭갈비','찜닭','곱창','막창','육회','회','해물파전','김치전','떡국','미역국','설렁탕','국밥','양꼬치','훠궈','타코','핫도그','오므라이스','규동','라멘','팟타이','짜파게티','어묵','닭강정','전복죽','비빔냉면','쭈꾸미볶음','낙지볶음','김치찜','제육볶음'],
+  '동물': ['강아지','고양이','사자','호랑이','코끼리','기린','얼룩말','판다','원숭이','펭귄','돌고래','상어','고래','독수리','부엉이','앵무새','토끼','거북이','뱀','악어','캥거루','코알라','하마','곰','여우','늑대','다람쥐','햄스터','낙타','문어','오징어','개구리','사슴','말','젖소','돼지','닭','오리','양','염소','고릴라','침팬지','치타','표범','하이에나','코뿔소','북극곰','물개','해파리','불가사리','게','가재','새우','나비','벌','개미','거미','모기','잠자리','무당벌레','달팽이','고슴도치','너구리','두더지','박쥐','공작새','홍학','까마귀','비둘기','참새','백조','미어캣','나무늘보','알파카','수달'],
+  '직업': ['의사','간호사','경찰관','소방관','선생님','요리사','미용사','변호사','판사','기자','아나운서','가수','배우','개그맨','운동선수','파일럿','승무원','택배기사','프로그래머','디자이너','사진작가','농부','어부','군인','우주비행사','약사','수의사','건축가','바리스타','웹툰작가','유튜버','마술사','택시기사','은행원','소설가','치과의사','한의사','검사','경호원','탐정','제빵사','소믈리에','바텐더','플로리스트','네일아티스트','메이크업아티스트','모델','성우','작곡가','지휘자','피아니스트','화가','조각가','큐레이터','사서','통역사','번역가','상담사','사회복지사','보육교사','물리치료사','환경미화원','경비원','집배원','버스기사','기관사','선장','정비사','목수','전기기사','배관공','과학자','교수','국회의원','대통령','외교관','스튜어디스','프로게이머','BJ','쇼호스트','웨딩플래너','부동산중개사','회계사','세무사','공무원'],
+  '장소': ['학교','병원','공항','지하철역','놀이공원','동물원','수족관','영화관','도서관','박물관','찜질방','PC방','노래방','편의점','백화점','카페','헬스장','수영장','해수욕장','캠핑장','스키장','경찰서','소방서','우체국','은행','교회','절','결혼식장','미용실','시장','호텔','대학교','군대','볼링장','기차역','버스터미널','고속도로휴게소','주유소','세차장','주차장','마트','약국','치과','한의원','장례식장','법원','시청','구청','교도소','유치원','독서실','학원','코인세탁소','사우나','키즈카페','방탈출카페','만화카페','보드게임카페','오락실','클럽','포장마차','술집','고깃집','횟집','빵집','꽃집','서점','문구점','무인도','사막','정글','남극','우주정거장','등대','동굴','폭포','온천','목장','과수원','공장','항구','성당','궁궐'],
+  '스포츠': ['축구','야구','농구','배구','탁구','테니스','배드민턴','골프','수영','마라톤','태권도','유도','복싱','레슬링','양궁','펜싱','스키','스노보드','피겨스케이팅','쇼트트랙','볼링','당구','사이클','서핑','클라이밍','요가','씨름','핸드볼','럭비','아이스하키','승마','역도','체조','컬링','e스포츠','미식축구','크리켓','스쿼시','족구','피구','줄넘기','단거리달리기','높이뛰기','멀리뛰기','장대높이뛰기','허들','창던지기','원반던지기','투포환','사격','카누','조정','요트','수상스키','다이빙','싱크로나이즈드스위밍','수구','스피드스케이팅','봅슬레이','스켈레톤','루지','바이애슬론','스키점프','철인3종','근대5종','주짓수','킥복싱','무에타이','검도','합기도','우슈','필라테스','크로스핏','스케이트보드','인라인스케이트','패러글라이딩','번지점프','스카이다이빙','낚시','등산','게이트볼','세팍타크로','비치발리볼','풋살','하키'],
+  '물건': ['냉장고','세탁기','에어컨','선풍기','전자레인지','노트북','스마트폰','이어폰','우산','안경','시계','지갑','가방','칫솔','거울','베개','이불','의자','책상','침대','소파','텔레비전','리모컨','가위','볼펜','지우개','연필','컵','숟가락','젓가락','냄비','프라이팬','헤어드라이어','청소기','손톱깎이','치약','샴푸','수건','비누','면도기','빗','휴지','물티슈','쓰레기통','빗자루','걸레','다리미','정수기','밥솥','토스터','믹서기','커피머신','에어프라이어','가습기','공기청정기','전기장판','손전등','건전지','충전기','멀티탭','마우스','키보드','모니터','프린터','계산기','달력','액자','화분','캔들','향수','립스틱','마스크','장갑','목도리','모자','신발','슬리퍼','열쇠','자물쇠','망치','드라이버','줄자','테이프','풀','스테이플러','돋보기','망원경','카메라','텀블러'],
+  '나라': ['한국','일본','중국','미국','캐나다','멕시코','브라질','아르헨티나','영국','프랑스','독일','이탈리아','스페인','포르투갈','네덜란드','스위스','러시아','인도','태국','베트남','필리핀','인도네시아','호주','뉴질랜드','이집트','남아공','튀르키예','그리스','사우디아라비아','몽골','싱가포르','스웨덴','노르웨이','핀란드','케냐','덴마크','벨기에','오스트리아','폴란드','체코','헝가리','아일랜드','아이슬란드','우크라이나','크로아티아','칠레','페루','콜롬비아','쿠바','자메이카','모로코','나이지리아','에티오피아','탄자니아','이스라엘','이란','이라크','아랍에미리트','카타르','파키스탄','네팔','스리랑카','말레이시아','캄보디아','라오스','미얀마','대만','북한','카자흐스탄','우즈베키스탄','피지','마다가스카르','바티칸','모나코','룩셈부르크'],
+  '과일·채소': ['사과','배','포도','딸기','수박','참외','복숭아','바나나','오렌지','귤','레몬','키위','망고','파인애플','체리','블루베리','감','자몽','멜론','아보카도','당근','감자','고구마','양파','마늘','오이','토마토','배추','브로콜리','시금치','버섯','옥수수','호박','가지','파프리카','자두','살구','석류','무화과','라임','코코넛','두리안','리치','용과','패션프루트','한라봉','샤인머스캣','대추','밤','유자','매실','오디','방울토마토','무','대파','쪽파','부추','상추','깻잎','양배추','콜리플라워','셀러리','아스파라거스','연근','우엉','도라지','고사리','콩나물','숙주','피망','고추','생강','비트','케일','청경채','단호박','애호박','양상추','미나리'],
+  '탈것': ['자동차','버스','택시','트럭','오토바이','자전거','킥보드','기차','KTX','지하철','비행기','헬리콥터','배','요트','잠수함','로켓','우주선','열기구','구급차','소방차','경찰차','레미콘','굴착기','지게차','트랙터','유모차','휠체어','케이블카','곤돌라','모노레일','크루즈','카누','제트스키','스포츠카','캠핑카','마차','인력거','썰매','리무진','견인차','쓰레기차','덤프트럭','이층버스','스쿨버스','전동휠','스케이트보드','행글라이더','비행선','드론','트램'],
+  '자연·날씨': ['비','눈','바람','태풍','번개','천둥','무지개','안개','우박','황사','미세먼지','장마','폭염','한파','소나기','서리','이슬','구름','해','달','별','은하수','유성','일식','월식','오로라','지진','화산','쓰나미','홍수','가뭄','산','바다','강','호수','폭포','계곡','사막','빙하','섬','동굴','숲','초원','늪','절벽','해변','노을','일출','고드름','눈사람','단풍','벚꽃'],
+  '음악·악기': ['피아노','기타','바이올린','첼로','드럼','플루트','트럼펫','색소폰','하모니카','우쿨렐레','하프','실로폰','탬버린','캐스터네츠','트라이앵글','리코더','클라리넷','오보에','호른','튜바','콘트라베이스','베이스기타','전자기타','신디사이저','가야금','거문고','해금','장구','꽹과리','북','단소','대금','아코디언','오카리나','마림바','오르간','칼림바','심벌즈','징','비올라','트롬본','하프시코드','백파이프','메트로놈','마이크','앰프','턴테이블','지휘봉','악보','보면대'],
+  '취미·놀이': ['독서','영화감상','게임','낚시','등산','캠핑','요리','베이킹','그림그리기','사진찍기','뜨개질','십자수','퍼즐','레고','보드게임','체스','바둑','장기','화투','윷놀이','제기차기','공기놀이','숨바꼭질','술래잡기','가위바위보','끝말잇기','노래방','춤','악기연주','여행','드라이브','쇼핑','맛집탐방','원예','반려식물','수집','다꾸','캘리그라피','명상','러닝','자전거타기','볼링','당구','방탈출','마술','종이접기','연날리기','비눗방울','모래성쌓기','눈싸움','썰매타기','팽이치기'],
+  '옷·패션': ['티셔츠','셔츠','블라우스','니트','후드티','맨투맨','청바지','슬랙스','반바지','치마','원피스','정장','넥타이','조끼','코트','패딩','점퍼','가디건','트렌치코트','레깅스','잠옷','수영복','한복','교복','양말','스타킹','운동화','구두','샌들','부츠','슬리퍼','하이힐','모자','비니','선글라스','귀걸이','목걸이','반지','팔찌','시계','벨트','백팩','클러치','스카프','목도리','장갑','우비','앞치마','턱시도','웨딩드레스'],
+  '음료·디저트': ['아메리카노','카페라떼','카푸치노','바닐라라떼','녹차','홍차','밀크티','버블티','핫초코','식혜','수정과','콜라','사이다','오렌지주스','레몬에이드','스무디','우유','두유','요구르트','막걸리','소주','맥주','와인','칵테일','위스키','케이크','마카롱','도넛','크로플','와플','팬케이크','쿠키','브라우니','티라미수','푸딩','젤리','초콜릿','사탕','빙수','약과','떡','붕어빵','호떡','탕후루','크루아상','츄러스','에그타르트','슈크림','치즈케이크','아이스크림'],
+  '신체': ['머리','머리카락','이마','눈썹','눈','속눈썹','코','입','입술','이빨','혀','귀','볼','턱','목','어깨','팔','팔꿈치','손목','손','손가락','손톱','가슴','배','배꼽','허리','엉덩이','다리','무릎','발목','발','발가락','발뒤꿈치','등','척추','심장','폐','위','간','뇌','뼈','근육','피부','혈관','보조개','주근깨','쇄골','정강이','종아리','겨드랑이'],
+  '학교생활': ['교실','칠판','분필','교과서','공책','필통','사물함','급식','운동장','체육관','강당','교무실','보건실','과학실','음악실','미술실','도서실','매점','교복','명찰','출석부','시간표','쉬는시간','점심시간','조회','종례','수업종','시험','중간고사','기말고사','수행평가','숙제','방학','개학식','졸업식','입학식','운동회','소풍','수학여행','반장','담임선생님','전학생','짝꿍','지각','조퇴','상장','성적표','학생회','동아리','축제','학부모상담'],
+  '명절·기념일': ['설날','추석','크리스마스','생일','어린이날','어버이날','스승의날','발렌타인데이','화이트데이','빼빼로데이','핼러윈','새해','결혼기념일','돌잔치','환갑','졸업식','입학식','성년의날','한글날','광복절','삼일절','현충일','개천절','석가탄신일','제야의종','세배','세뱃돈','송편','떡국','차례','성묘','윷놀이','연날리기','트리','산타클로스','선물','케이크','촛불','폭죽','불꽃놀이','카네이션','초콜릿','사탕','호박등','코스튬','송년회','신년회','집들이','백일','웨딩']
+};
+const CATS = Object.keys(WORDS);
+
+/* ---------------- 공통 유틸 ---------------- */
+const app = document.getElementById('app');
+const $ = s => document.querySelector(s);
+const byId = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function genCode(){ const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.·,!?~'"]/g, '');
+const store = {
+  get(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } },
+  set(k, v){ try { sessionStorage.setItem(k, v); } catch(e){} },
+  del(k){ try { sessionStorage.removeItem(k); } catch(e){} }
+};
+function fmtTime(ms){ const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function joinUrl(code){ const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', code); return u.toString(); }
+function on(id, fn, ev){ const el = byId(id); if (el) el[ev || 'onclick'] = fn; }
+let toastTimer = null;
+function toast(msg){
+  let t = $('.toast'); if (!t){ t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+}
+function makeQR(el, text){
+  if (!el) return;
+  if (typeof qrcode === 'undefined'){ el.innerHTML = '<div style="color:#333;font-size:12px;padding:10px">QR을 불러오지 못했어요.<br>링크를 공유해 주세요.</div>'; return; }
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+}
+function copyText(text){
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast('링크를 복사했어요'), () => prompt('아래 링크를 복사하세요', text));
+  else prompt('아래 링크를 복사하세요', text);
+}
+function peerReady(){
+  if (typeof Peer === 'undefined'){ alert('연결 라이브러리(PeerJS)를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return false; }
+  return true;
+}
+const nmFrom = (list, id) => { const p = list.find(x => x.id === id); return p ? p.name : '(나간 사람)'; };
+function orderHtml(order, idx, list){
+  return order.map((id, i) => `<li class="${i === idx ? 'cur' : i < idx ? 'done' : ''}">${esc(nmFrom(list, id))}</li>`).join('');
+}
+function tallyHtml(tally, detail, list, hl){
+  if (!tally) return '';
+  const rows = tally.filter(t => t.count > 0);
+  const max = Math.max(1, ...tally.map(t => t.count));
+  const body = rows.length ? rows.map(t => `<div class="trow ${t.id === hl ? 'hl' : ''}"><span class="tname">${esc(nmFrom(list, t.id))}</span><span class="tbar"><i style="width:${Math.round(t.count / max * 100)}%"></i></span><span class="tcnt">${t.count}</span></div>`).join('')
+    : '<div class="muted small center">아무도 투표하지 않았어요</div>';
+  const det = detail && detail.length ? `<details class="vdetail"><summary>누가 누구를 찍었나 보기</summary><ul>${detail.map(v => `<li>${esc(nmFrom(list, v.voter))} → ${esc(nmFrom(list, v.target))}</li>`).join('')}</ul></details>` : '';
+  return `<div class="card"><h3>지목 결과</h3><div class="tally">${body}</div>${det}</div>`;
+}
+function revealHtml(liarId, detail, list, roundIds, meId){
+  detail = detail || [];
+  const right = detail.filter(v => v.voter !== liarId && v.target === liarId);
+  const wrong = detail.filter(v => v.voter !== liarId && v.target !== liarId);
+  const voted = new Set(detail.map(v => v.voter));
+  const none = roundIds.filter(id => id !== liarId && !voted.has(id));
+  const chip = (id, extra) => `<span class="rname ${id === meId ? 'me' : ''}">${esc(nmFrom(list, id))}${extra || ''}</span>`;
+  let mine = '';
+  if (meId && meId !== liarId && roundIds.includes(meId)){
+    if (right.some(v => v.voter === meId)) mine = '<div class="mine ok">✔ 당신은 라이어를 정확히 지목했어요</div>';
+    else if (wrong.some(v => v.voter === meId)) mine = '<div class="mine bad">✘ 당신의 지목은 빗나갔어요</div>';
+    else mine = '<div class="mine">당신은 투표하지 않았어요</div>';
+  }
+  return `<div class="card center reveal-panel">
+    <div class="label">라이어의 정체</div>
+    <div class="liar-name">${esc(nmFrom(list, liarId))}</div>
+    ${mine}
+    <div class="reveal-cols">
+      <div class="rcol ok"><div class="rcol-h">✔ 정답 지목 <b>${right.length}</b>명</div><div class="rnames">${right.length ? right.map(v => chip(v.voter)).join('') : '<span class="muted small">없음</span>'}</div></div>
+      <div class="rcol bad"><div class="rcol-h">✘ 오답 지목 <b>${wrong.length}</b>명</div><div class="rnames">${wrong.length ? wrong.map(v => chip(v.voter, `<small> → ${esc(nmFrom(list, v.target))}</small>`)).join('') : '<span class="muted small">없음</span>'}</div></div>
+    </div>
+    ${none.length ? `<div class="muted small" style="margin-top:10px">미투표: ${none.map(id => esc(nmFrom(list, id))).join(', ')}</div>` : ''}
+  </div>`;
+}
+function resultHtml(r, list){
+  const liarWin = r.result.winner === 'liar';
+  const ents = Object.entries(r.result.delta || {}).sort((a, b) => b[1] - a[1]);
+  const ptsHtml = ents.length
+    ? `<div class="label" style="margin-top:16px">이번 라운드 획득 점수</div><div class="pts-list">${ents.map(([id, n]) => `<span class="rname">${esc(nmFrom(list, id))} <b style="color:var(--hl)">+${n}</b></span>`).join('')}</div>`
+    : '<div class="muted small" style="margin-top:12px">이번 라운드 점수 변동 없음</div>';
+  return `<div class="card center result ${liarWin ? 'liar' : 'citizen'}">
+    <div class="stamp ${liarWin ? 'red' : 'green'}">${liarWin ? '미 제' : '검 거'}</div>
+    <div class="result-title">${liarWin ? '라이어가 빠져나갔다' : '사건 해결 — 시민 승리'}</div>
+    <div class="muted">${esc(r.result.reason)}</div>
+    <div class="reveal-grid">
+      <div><div class="label">라이어</div><div class="big">${esc(nmFrom(list, r.liarId))}</div></div>
+      <div><div class="label">제시어</div><div class="big">${esc(r.word)}</div></div>
+      ${r.liarWord ? `<div><div class="label">라이어가 받은 단어</div><div class="big">${esc(r.liarWord)}</div></div>` : ''}
+      ${r.guess ? `<div><div class="label">라이어의 추측</div><div class="big">${esc(r.guess)}</div></div>` : ''}
+    </div>
+    ${ptsHtml}
+  </div>`;
+}
+
+/* ---------------- 첫 화면 ---------------- */
+function renderHome(prefillCode, errMsg){
+  app.innerHTML = `
+  <div class="home">
+    <a class="back-home" href="./">← 게임 목록</a>
+    <div class="logo"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12h44a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H30L18 54V44h-8a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" stroke="#f5c518" stroke-width="3.5"/><path d="M13 29h8l3-7 5 15 4-20 4 18 3-6h11" stroke="#ff5a3c" stroke-width="3"/></svg></div>
+    <h1>라이어 게임</h1>
+    <div class="kicker">한 명만 제시어를 모른다. 거짓말쟁이를 찾아라</div>
+    <svg class="polygraph" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="M0 23H400"/><path d="M0 23c10-3 20 3 30 0s20-3 30 0 20 3 30 0 20-3 30 0 20 3 30 0 10 0 18 0"/><path class="spike" d="M168 23l7-15 8 32 8-38 8 42 8-30 7 16 6-7"/><path d="M226 23c10 3 20-3 30 0s20 3 30 0 20-3 30 0 20 3 30 0 20-3 30 0 14 0 14 0"/></svg>
+    <p class="muted">진행자 1명 + 참가자 최대 ${MAX_PLAYERS}명 · 각자 휴대폰으로 참여</p>
+    <div class="card">
+      <h3>참가하기</h3>
+      <label class="field"><span>방 코드</span><input id="j-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="예: K7M2Q" value="${esc(prefillCode || '')}"></label>
+      <label class="field"><span>닉네임</span><input id="j-name" maxlength="10" autocomplete="off" placeholder="최대 10자" value="${esc(store.get('liar_name') || '')}"></label>
+      <button class="btn-primary wide" id="j-go">입장하기</button>
+      <div class="error" id="j-err">${esc(errMsg || '')}</div>
+    </div>
+    <div class="divider"><span>또는</span></div>
+    <button class="wide" id="h-create">진행자로 방 만들기</button>
+  </div>`;
+  const go = () => {
+    const code = byId('j-code').value.trim().toUpperCase();
+    const name = byId('j-name').value.trim();
+    if (!/^[A-Z0-9]{5}$/.test(code)) return byId('j-err').textContent = '방 코드 5자리를 입력하세요.';
+    if (!name) return byId('j-err').textContent = '닉네임을 입력하세요.';
+    if (!peerReady()) return;
+    playerJoin(code, name.slice(0, 10));
+  };
+  on('j-go', go);
+  byId('j-name').onkeydown = e => { if (e.key === 'Enter') go(); };
+  on('h-create', () => { if (peerReady()) startHost(); });
+  if (prefillCode) byId('j-name').focus();
+}
+function renderConnecting(msg){
+  app.innerHTML = `<div class="home"><div class="logo">📡</div><div class="card center"><div>${esc(msg)}</div><div class="muted small" style="margin-top:6px">잠시만 기다려 주세요</div></div></div>`;
+}
+
+/* ============================================================
+   진행자 (호스트)
+   ============================================================ */
+const H = {
+  peer: null, code: null, players: [], nextId: 1, built: false, mainKey: '',
+  settings: { cat: '__random', custom: '', customName: '직접 입력', mode: 'normal', time: 120 },
+  chat: [], chatSeq: 0, chatOn: true,
+  phase: 'lobby', round: 0, category: '', word: '', liarWord: null, liarId: null, roundMode: 'normal', roundTime: 120,
+  roundIds: [], order: [], speakIdx: 0, timerEnd: null,
+  votes: {}, voteSeq: 0, candidates: [], tally: null, voteDetail: null, tie: null, accused: null, guess: null, result: null,
+  used: {}
+};
+const hn = id => nmFrom(H.players, id);
+
+function startHost(){
+  renderConnecting('방을 만드는 중...');
+  const code = genCode();
+  const peer = new Peer(PREFIX + code);
+  H.peer = peer;
+  peer.on('open', () => {
+    H.code = code;
+    buildHostSkeleton();
+    renderHost();
+    window.onbeforeunload = e => { e.preventDefault(); e.returnValue = ''; return ''; };
+  });
+  peer.on('connection', conn => {
+    conn.on('data', d => onHostData(conn, d));
+    conn.on('close', () => onHostClose(conn));
+    conn.on('error', () => onHostClose(conn));
+  });
+  peer.on('disconnected', () => {
+    // 신호 서버와의 연결만 끊긴 것(이미 들어온 참가자 연결은 유지됨). 새 참가자를 받으려면 재연결.
+    setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch(e){} }, 1500);
+  });
+  peer.on('error', err => {
+    if (!H.code){
+      if (err.type === 'unavailable-id'){ peer.destroy(); startHost(); return; }
+      renderHome('', '방을 만들 수 없어요 (' + err.type + '). 네트워크를 확인하고 다시 시도하세요.');
+      return;
+    }
+    if (err.type === 'peer-unavailable') return;
+    toast('네트워크 알림: ' + err.type);
+  });
+}
+
+function hsend(p, msg){ if (p.conn && p.conn.open){ try { p.conn.send(msg); } catch(e){} } }
+
+function publicState(){
+  const ph = H.phase;
+  const reveal = ph === 'tie' || ph === 'guess' || ph === 'end';
+  const caught = ph === 'guess' || ph === 'end';
+  return {
+    t: 'state', chatOn: H.chatOn, phoneSfx: SND.S.phone, phase: ph, round: H.round, category: ph === 'lobby' ? null : H.category, mode: H.roundMode,
+    players: H.players.map(p => ({ id: p.id, name: p.name, score: p.score, online: p.online, inRound: H.roundIds.includes(p.id), voted: ph === 'vote' && !!H.votes[p.id] })),
+    order: H.order, speakIdx: H.speakIdx,
+    timerLeft: H.timerEnd ? Math.max(0, H.timerEnd - Date.now()) : null,
+    voteSeq: H.voteSeq, candidates: H.candidates,
+    tally: reveal ? H.tally : null, voteDetail: reveal ? H.voteDetail : null, tie: ph === 'tie' ? H.tie : null,
+    liarId: caught ? H.liarId : null, accused: caught ? H.accused : null, guess: caught ? H.guess : null,
+    word: ph === 'end' ? H.word : null, liarWord: ph === 'end' ? H.liarWord : null, result: ph === 'end' ? H.result : null
+  };
+}
+function broadcast(){ const st = publicState(); H.players.forEach(p => hsend(p, st)); renderHost(); }
+
+function onHostData(conn, d){
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'join') return hostJoin(conn, d);
+  const p = H.players.find(x => x.conn === conn); if (!p) return;
+  if (d.t === 'vote'){
+    if (H.phase !== 'vote' || !H.roundIds.includes(p.id)) return;
+    if (!H.candidates.includes(d.target) || d.target === p.id) return;
+    H.votes[p.id] = d.target; broadcast();
+  } else if (d.t === 'guess'){
+    if (H.phase !== 'guess' || p.id !== H.liarId || H.guess) return;
+    const g = String(d.text || '').trim().slice(0, 30); if (!g) return;
+    H.guess = g; broadcast();
+  } else if (d.t === 'chat'){
+    if (!H.chatOn) return;
+    const text = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 100); if (!text) return;
+    const now = Date.now(); if (p.lastChat && now - p.lastChat < 700) return;   // 도배 방지
+    p.lastChat = now;
+    hostChatPush(p.id, p.name, text);
+  }
+}
+/* ----- 채팅 ----- */
+function hostChatPush(from, name, text){
+  const m = { t: 'chat', n: ++H.chatSeq, from, name, text };
+  H.chat.push(m); if (H.chat.length > 100) H.chat.shift();
+  H.players.forEach(p => hsend(p, m));
+  renderHostChat();
+}
+function hostSetChat(onOff){
+  H.chatOn = onOff;
+  hostChatPush('sys', '', onOff ? '진행자가 채팅을 켰어요' : '진행자가 채팅을 껐어요');
+  broadcast();
+}
+function hostClearChat(){
+  if (!confirm('채팅 기록을 모두 지울까요? (참가자 화면에서도 지워져요)')) return;
+  H.chat = []; H.players.forEach(p => hsend(p, { t: 'chatclear' })); renderHostChat();
+}
+function chatLineHtml(m, meId){
+  if (m.from === 'sys') return `<div class="cl sys">${esc(m.text)}</div>`;
+  if (m.from === 'host') return `<div class="cl host"><b>📢 진행자</b>${esc(m.text)}</div>`;
+  return `<div class="cl ${m.from === meId ? 'me' : ''}"><b>${esc(m.name)}</b>${esc(m.text)}</div>`;
+}
+function fillChatLog(el, list, meId){
+  if (!el) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.innerHTML = list.length ? list.map(m => chatLineHtml(m, meId)).join('') : '<div class="cl sys">아직 메시지가 없어요</div>';
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+function renderHostChat(){ fillChatLog(byId('h-chatlog'), H.chat, null); }
+function hostJoin(conn, d){
+  const name = String(d.name || '').trim().slice(0, 10);
+  const token = String(d.token || '').slice(0, 64);
+  const reject = reason => { try { conn.send({ t: 'reject', reason }); } catch(e){} setTimeout(() => { try { conn.close(); } catch(e){} }, 400); };
+  if (!name) return reject('닉네임을 입력하세요.');
+  let p = token ? H.players.find(x => x.token === token) : null;
+  const same = H.players.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (!p && same && !same.online){ p = same; p.token = token; }          // 연결이 끊긴 사람이 같은 닉네임으로 다시 들어옴
+  if (p){
+    if (same && same !== p) return reject('이미 사용 중인 닉네임이에요.');
+    if (p.conn && p.conn !== conn){ const old = p.conn; p.conn = null; try { old.close(); } catch(e){} }
+    if (H.phase === 'lobby') p.name = name;
+    p.conn = conn; p.online = true;
+  } else {
+    if (same) return reject('이미 사용 중인 닉네임이에요.');
+    if (H.players.length >= MAX_PLAYERS) return reject(`방이 가득 찼어요 (최대 ${MAX_PLAYERS}명).`);
+    p = { id: 'p' + (H.nextId++), name, token, conn, online: true, score: 0, roleMsg: null };
+    H.players.push(p);
+  }
+  hsend(p, { t: 'welcome', id: p.id, name: p.name, code: H.code });
+  hsend(p, { t: 'chatlog', list: H.chat });
+  if (H.phase !== 'lobby' && H.roundIds.includes(p.id) && p.roleMsg) hsend(p, p.roleMsg);
+  broadcast();
+}
+function onHostClose(conn){
+  const p = H.players.find(x => x.conn === conn); if (!p) return;
+  p.conn = null; p.online = false; broadcast();
+}
+function hostKick(id){
+  const p = H.players.find(x => x.id === id); if (!p) return;
+  if (!p.bot && !confirm(`${p.name}님을 내보낼까요?`)) return;
+  hsend(p, { t: 'kicked' });
+  const c = p.conn; p.conn = null;
+  setTimeout(() => { try { c && c.close(); } catch(e){} }, 300);
+  H.players = H.players.filter(x => x !== p);
+  broadcast();
+}
+
+/* ----- 테스트용 봇 ----- */
+function hostAddBot(){
+  if (H.players.length >= MAX_PLAYERS) return toast(`최대 ${MAX_PLAYERS}명까지예요`);
+  let n = 1; while (H.players.some(p => p.name === '봇' + n)) n++;
+  H.players.push({ id: 'p' + (H.nextId++), name: '봇' + n, token: '', conn: null, online: true, bot: true, score: 0, roleMsg: null });
+  broadcast();
+}
+function hostRemoveBots(){ H.players = H.players.filter(p => !p.bot); broadcast(); }
+function botsVote(){
+  const seq = H.voteSeq;
+  H.players.filter(p => p.bot && H.roundIds.includes(p.id)).forEach(b => {
+    setTimeout(() => {
+      if (H.phase !== 'vote' || H.voteSeq !== seq || !H.players.includes(b)) return;
+      const opts = H.candidates.filter(id => id !== b.id); if (!opts.length) return;
+      // 시민 봇은 40% 확률로 라이어를 찍고, 나머지는 무작위
+      const t = b.id !== H.liarId && opts.includes(H.liarId) && Math.random() < 0.4 ? H.liarId : pick(opts);
+      H.votes[b.id] = t; broadcast();
+    }, 800 + Math.random() * 2500);
+  });
+}
+function botGuess(){
+  const b = H.players.find(p => p.id === H.liarId); if (!b || !b.bot) return;
+  setTimeout(() => {
+    if (H.phase !== 'guess' || H.guess) return;
+    // 30% 확률로 정답, 아니면 같은 주제의 다른 단어
+    H.guess = Math.random() < 0.3 ? H.word : pick((H.roundList || [H.word]).filter(w => w !== H.word).concat(H.word));
+    broadcast();
+  }, 2000);
+}
+
+/* ----- 라운드 진행 ----- */
+function hostStartRound(randomCat){
+  const online = H.players.filter(p => p.online);
+  if (online.length < MIN_PLAYERS) return toast(`최소 ${MIN_PLAYERS}명이 필요해요 (현재 접속 ${online.length}명)`);
+  let cat = randomCat ? '__random' : H.settings.cat, list;
+  if (cat === '__custom'){
+    list = [...new Set(H.settings.custom.split(/[,\n]/).map(s => s.trim()).filter(Boolean))];
+    if (list.length < 2) return toast('직접 입력 단어를 2개 이상 넣어 주세요');
+    cat = H.settings.customName.trim() || '직접 입력';
+  } else {
+    if (cat === '__random') cat = pick(CATS);
+    list = WORDS[cat];
+  }
+  const key = cat + '|' + list.length;
+  H.used[key] = H.used[key] || [];
+  let pool = list.filter(w => !H.used[key].includes(w));
+  if (!pool.length){ H.used[key] = []; pool = list.slice(); }
+  const word = pick(pool); H.used[key].push(word);
+  const liarWord = H.settings.mode === 'fool' ? pick(list.filter(w => w !== word)) : null;
+  H.roundList = list;
+  const ids = online.map(p => p.id);
+  const liarId = pick(ids);
+  Object.assign(H, {
+    round: H.round + 1, category: cat, word, liarWord, liarId, roundMode: H.settings.mode, roundTime: +H.settings.time,
+    roundIds: ids, order: shuffle(ids), speakIdx: 0, timerEnd: null, votes: {}, candidates: ids.slice(),
+    tally: null, voteDetail: null, tie: null, accused: null, guess: null, result: null, phase: 'speaking'
+  });
+  H.players.forEach(p => {
+    p.roleMsg = null;
+    if (ids.includes(p.id)){
+      // 일반 모드: 라이어는 word=null / 바보 모드: 라이어도 (다른) 단어를 받아서 본인이 라이어인지 모름
+      p.roleMsg = { t: 'role', round: H.round, category: cat, word: p.id === liarId ? liarWord : word };
+      hsend(p, p.roleMsg);
+    }
+  });
+  broadcast();
+}
+function hostNext(){ if (H.speakIdx < H.order.length - 1){ H.speakIdx++; broadcast(); } else hostDiscuss(); }
+function hostPrev(){ if (H.speakIdx > 0){ H.speakIdx--; broadcast(); } }
+function hostDiscuss(){ H.phase = 'discuss'; H.timerEnd = H.roundTime > 0 ? Date.now() + H.roundTime * 1000 : null; broadcast(); }
+function hostAddTime(){ H.timerEnd = Math.max(H.timerEnd || 0, Date.now()) + 30000; broadcast(); }
+function hostStartVote(cands){
+  H.phase = 'vote'; H.votes = {}; H.voteSeq++; H.timerEnd = null;
+  H.candidates = cands ? cands.slice() : H.roundIds.slice();
+  broadcast(); botsVote();
+}
+function hostCloseVote(){
+  const counts = {}; H.candidates.forEach(id => counts[id] = 0);
+  const detail = [];
+  Object.entries(H.votes).forEach(([v, t]) => { if (counts[t] !== undefined){ counts[t]++; detail.push({ voter: v, target: t }); } });
+  const tally = H.candidates.map(id => ({ id, count: counts[id] })).sort((a, b) => b.count - a.count);
+  H.tally = tally; H.voteDetail = detail;
+  const max = tally.length ? tally[0].count : 0;
+  const top = tally.filter(x => x.count === max).map(x => x.id);
+  if (top.length !== 1){ H.tie = top; H.phase = 'tie'; broadcast(); return; }
+  H.accused = top[0];
+  if (H.accused === H.liarId){ H.phase = 'guess'; H.guess = null; broadcast(); botGuess(); }
+  else hostFinish('liar', `${hn(H.accused)}님은 라이어가 아니었어요. 라이어 검거 실패!`, 'escape');
+}
+// how: 'escape'(검거 실패·동점) | 'guess'(검거됐지만 제시어 맞힘) | 'caught'(시민 승리)
+function hostFinish(winner, reason, how){
+  const pt = POINTS, delta = {};
+  const add = (id, n) => { n = +n || 0; if (n) delta[id] = (delta[id] || 0) + n; };
+  if (winner === 'liar') add(H.liarId, how === 'guess' ? pt.guess : pt.escape);
+  else H.roundIds.forEach(id => { if (id !== H.liarId) add(id, pt.team); });
+  // 라이어를 정확히 지목한 사람은 승패와 관계없이 개인 점수 (마지막 투표 기준)
+  (H.voteDetail || []).forEach(v => { if (v.target === H.liarId && v.voter !== H.liarId) add(v.voter, pt.vote); });
+  Object.entries(delta).forEach(([id, n]) => { const p = H.players.find(x => x.id === id); if (p) p.score += n; });
+  H.result = { winner, reason, delta };
+  H.phase = 'end'; H.timerEnd = null; broadcast();
+}
+function hostLobby(){
+  Object.assign(H, { phase: 'lobby', roundIds: [], order: [], speakIdx: 0, timerEnd: null, votes: {}, candidates: [], tally: null, voteDetail: null, tie: null, accused: null, guess: null, result: null });
+  H.players.forEach(p => p.roleMsg = null);
+  broadcast();
+}
+
+/* ----- 진행자 화면 ----- */
+
+/* ----- 사운드 (진행자 조작 + 자동 큐) ----- */
+const A = { key: null, speak: -1, votes: 0, fvotes: 0, guess: false, count: null, tEnd: null, sec: null, buzz: false };
+function sndUI(){
+  const b = byId('h-bgm'), s = byId('h-sfx'), ph = byId('h-phone'), v = byId('h-vol'); if (!b) return;
+  b.textContent = '🎵 배경음 ' + (SND.S.bgm ? 'ON' : 'OFF'); b.classList.toggle('off', !SND.S.bgm);
+  s.textContent = '🔊 효과음 ' + (SND.S.sfx ? 'ON' : 'OFF'); s.classList.toggle('off', !SND.S.sfx);
+  ph.textContent = '📱 참가자 폰 ' + (SND.S.phone ? 'ON' : 'OFF'); ph.classList.toggle('off', !SND.S.phone);
+  v.value = Math.round(SND.S.vol * 100);
+}
+function bindSnd(){
+  on('h-bgm', () => { SND.unlock(); SND.setBgm(!SND.S.bgm); sndUI(); });
+  on('h-sfx', () => { SND.unlock(); SND.setSfx(!SND.S.sfx); sndUI(); if (SND.S.sfx) SND.sfx('ding'); });
+  on('h-phone', () => { SND.setPhone(!SND.S.phone); sndUI(); broadcast(); toast(SND.S.phone ? '참가자 휴대폰에서도 효과음이 나요' : '참가자 휴대폰 효과음을 껐어요'); });
+  on('h-vol', e => SND.setVol(e.target.value / 100), 'oninput');
+  sndUI();
+}
+function timerSound(end){
+  if (end !== A.tEnd){ A.tEnd = end; A.sec = null; A.buzz = false; }
+  if (!end) return;
+  const left = end - Date.now();
+  if (left > 0 && left <= 10000){ const s = Math.ceil(left / 1000); if (s !== A.sec){ A.sec = s; SND.sfx('tick'); } }
+  else if (left <= 0 && !A.buzz){ A.buzz = true; SND.sfx('buzzer'); }
+}
+const LIAR_BGM = { lobby: 'jazz', speaking: 'think', discuss: 'tense', vote: 'suspense', tie: 'suspense', guess: 'heartbeat', end: null };
+function liarCue(ph, win){ return ({ speaking: ['start'], discuss: ['gong'], vote: ['alert'], tie: ['tie'], guess: ['caught'], end: [win === 'liar' ? 'liarwin' : 'fanfare'] })[ph] || []; }
+function hostAudio(){
+  const ph = H.phase, k = ph + '|' + H.round + '|' + H.voteSeq;
+  if (k !== A.key){ A.key = k; SND.bgm(LIAR_BGM[ph]); SND.cues(liarCue(ph, H.result && H.result.winner)); A.speak = H.speakIdx; A.votes = Object.keys(H.votes).length; }
+  else {
+    if (ph === 'speaking' && H.speakIdx !== A.speak){ A.speak = H.speakIdx; SND.sfx('next'); }
+    if (ph === 'vote'){ const c = Object.keys(H.votes).length; if (c > A.votes) SND.sfx('blip'); A.votes = c; }
+  }
+  if (ph === 'guess' && H.guess && !A.guess) SND.sfx('ding');
+  A.guess = !!H.guess;
+  const n = H.players.filter(p => p.online).length; if (A.count != null && n > A.count) SND.sfx('join'); A.count = n;
+}
+const PA = { key: null, turn: false };
+function playerAudio(s){
+  const k = s.phase + '|' + s.round + '|' + s.voteSeq;
+  if (k !== PA.key){ const play = PA.key !== null && s.phoneSfx; PA.key = k; if (play) SND.cues(liarCue(s.phase, s.result && s.result.winner)); }
+  const turn = s.phase === 'speaking' && s.order[s.speakIdx] === P.id;
+  if (turn && !PA.turn && s.phoneSfx) SND.sfx('next');
+  PA.turn = turn;
+}
+function buildHostSkeleton(){
+  H.built = true; H.mainKey = '';
+  app.innerHTML = `<div id="h-root">
+    <header class="topbar">
+      <div class="brand"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12h44a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H30L18 54V44h-8a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" stroke="#f5c518" stroke-width="3.5"/><path d="M13 29h8l3-7 5 15 4-20 4 18 3-6h11" stroke="#ff5a3c" stroke-width="3"/></svg>라이어 게임 <span class="tag">진행자</span></div>
+      <div class="top-right"><span class="muted small">방 코드</span><b class="code-pill">${H.code}</b><span class="snd"><button id="h-bgm" class="small-btn"></button><button id="h-sfx" class="small-btn"></button><input type="range" id="h-vol" min="0" max="100" title="볼륨"><button id="h-phone" class="small-btn" title="켜면 참가자 휴대폰에서도 효과음이 나요 (한 공간에서 할 때는 끄는 걸 추천)"></button></span><button id="h-qrbtn" class="small-btn">참가 QR</button></div>
+    </header>
+    <div class="host-grid">
+      <main id="h-main"></main>
+      <aside id="h-side">
+        <div class="card">
+          <div class="side-head"><h3>용의자 명단</h3><span id="h-count" class="muted small"></span></div>
+          <ul class="plist" id="h-plist"></ul>
+          <button id="h-resetscore" class="small-btn">점수 초기화</button>
+        </div>
+        <div class="card">
+          <div class="chat-head"><h3>채팅</h3><button id="h-chattoggle" class="small-btn"></button></div>
+          <div class="chatlog" id="h-chatlog"></div>
+          <div class="chat-form"><input id="h-chatin" maxlength="100" autocomplete="off" placeholder="진행자 공지 보내기"><button id="h-chatsend" class="small-btn">전송</button></div>
+          <button id="h-chatclear" class="small-btn" style="margin-top:8px">채팅 지우기</button>
+        </div>
+      </aside>
+    </div>
+    <div class="secretbar hidden" id="h-secretbar"></div>
+    <div class="modal hidden" id="h-modal"><div class="modal-box">
+      <div class="qr" id="h-modalqr"></div>
+      <div class="bigcode">${H.code}</div>
+      <div class="url">${esc(joinUrl(H.code))}</div>
+      <button id="h-modalclose" class="wide">닫기</button>
+    </div></div>
+  </div>`;
+  makeQR(byId('h-modalqr'), joinUrl(H.code));
+  bindSnd();
+  on('h-qrbtn', () => byId('h-modal').classList.remove('hidden'));
+  on('h-modalclose', () => byId('h-modal').classList.add('hidden'));
+  byId('h-modal').onclick = e => { if (e.target.id === 'h-modal') byId('h-modal').classList.add('hidden'); };
+  on('h-resetscore', () => { if (confirm('모든 참가자의 점수를 0으로 만들까요?')){ H.players.forEach(p => p.score = 0); broadcast(); } });
+  on('h-chattoggle', () => hostSetChat(!H.chatOn));
+  on('h-chatclear', hostClearChat);
+  const hostSay = () => { const i = byId('h-chatin'), v = i.value.replace(/\s+/g, ' ').trim().slice(0, 100); if (!v) return; i.value = ''; hostChatPush('host', '진행자', v); };
+  on('h-chatsend', hostSay);
+  byId('h-chatin').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) hostSay(); };
+  renderHostChat();
+  byId('h-plist').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) hostKick(b.dataset.kick); };
+  setInterval(hostTick, 250);
+}
+function hostTick(){
+  const el = byId('h-timer'); if (!el || H.phase !== 'discuss') return;
+  if (!H.timerEnd){ el.textContent = '제한 없음'; el.classList.remove('over'); return; }
+  timerSound(H.timerEnd);
+  const left = H.timerEnd - Date.now();
+  el.textContent = left > 0 ? fmtTime(left) : '시간 종료!';
+  el.classList.toggle('over', left <= 10000);
+}
+
+function hostMainHtml(){
+  const ph = H.phase;
+  const ri = `<div class="round-info">라운드 <b>${H.round}</b> · 주제 <b>${esc(H.category)}</b> · ${H.roundMode === 'fool' ? '바보 라이어 모드' : '일반 모드'} · 참여 <b>${H.roundIds.length}</b>명</div>`;
+  const secret = `<div class="row"><button class="small-btn" id="h-abort">라운드 중단하고 대기실로</button></div>`;
+
+  if (ph === 'lobby'){
+    const catOpts = `<option value="__random">🎲 랜덤 주제 (매 라운드 바뀜)</option>` + CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + `<option value="__custom">✏️ 직접 입력</option>`;
+    const fileWarn = location.protocol === 'file:' ? `<div class="warn">지금은 내 컴퓨터의 파일로 열려 있어서, 아래 참가 링크가 다른 기기에서는 열리지 않아요. GitHub Pages에 올린 주소로 접속해서 방을 만들어 주세요.</div>` : '';
+    return `${fileWarn}
+    <section class="card join-card">
+      <div class="qr" id="h-qr"></div>
+      <div class="join-info">
+        <div class="label">방 코드</div><div class="bigcode">${H.code}</div>
+        <div class="label">참가 주소 — QR을 찍거나 링크를 공유하세요</div>
+        <div class="url">${esc(joinUrl(H.code))}</div>
+        <button class="small-btn" id="h-copy">링크 복사</button>
+      </div>
+    </section>
+    <section class="card">
+      <h3>게임 설정</h3>
+      <label class="field"><span>주제</span><select id="s-cat">${catOpts}</select></label>
+      <div id="s-custom-wrap" class="${H.settings.cat === '__custom' ? '' : 'hidden'}">
+        <label class="field"><span>주제 이름 (참가자에게 보여짐)</span><input id="s-customname" maxlength="20" value="${esc(H.settings.customName)}"></label>
+        <label class="field"><span>단어 목록 — 쉼표나 줄바꿈으로 구분, 2개 이상</span><textarea id="s-custom" placeholder="예: 떡볶이, 순대, 어묵, 튀김">${esc(H.settings.custom)}</textarea></label>
+      </div>
+      <label class="field"><span>모드</span><select id="s-mode">
+        <option value="normal">일반 — 라이어는 제시어를 모름</option>
+        <option value="fool">바보 라이어 — 라이어도 다른 단어를 받음 (본인이 라이어인지 모름)</option>
+      </select></label>
+      <label class="field"><span>자유 토론 시간</span><select id="s-time">
+        <option value="60">1분</option><option value="120">2분</option><option value="180">3분</option><option value="300">5분</option><option value="0">제한 없음</option>
+      </select></label>
+    </section>
+    <section class="card">
+      <h3>혼자 테스트하기</h3>
+      <div class="muted small" style="margin-bottom:10px">봇을 넣으면 인원 수에 포함되고, 투표 때 자동으로 투표해요. 봇이 라이어로 걸리면 제시어도 자동으로 추측해요. 본인 휴대폰으로 참가하거나, 이 PC에서 참가 링크를 새 탭으로 열면 실제 참가자 화면도 볼 수 있어요.</div>
+      <div class="row" style="margin-top:0"><button id="h-addbot">🤖 봇 추가</button><button id="h-addbot3">🤖 봇 3명 추가</button><button id="h-rmbot">봇 모두 빼기</button></div>
+    </section>
+    <button class="btn-primary wide" id="h-start" style="padding:16px;font-size:18px">게임 시작</button>
+    <div class="muted small center" id="h-starthint" style="margin-top:8px"></div>
+    <div class="card small muted" style="margin-top:12px">진행 순서: 각자 제시어 확인 → 한 명씩 제시어 설명 → 자유 토론 → 투표 → (라이어 검거 시) 라이어가 제시어 맞히기<br>점수: 라이어 생존 +3 · 라이어가 검거 후 제시어 맞힘 +3 · 라이어를 정확히 지목한 사람 +1 · 시민 승리 시 라이어 제외 전원 +1</div>`;
+  }
+  if (ph === 'speaking') return `<section class="card center">${ri}
+      <div class="label">증언 중</div>
+      <div class="speaker" id="h-speaker"></div>
+      <div class="muted" id="h-sprog"></div>
+      <ol class="order" id="h-order"></ol>
+      <div class="row"><button id="h-prev">◀ 이전</button><button class="btn-primary" id="h-next">다음 사람 ▶</button></div>
+      <div class="row"><button class="small-btn" id="h-skipdisc">바로 자유 토론</button><button class="small-btn" id="h-skipvote">바로 투표</button></div>
+      ${secret}</section>`;
+  if (ph === 'discuss') return `<section class="card center">${ri}
+      <div class="label">심문 시간 · 자유 토론</div>
+      <div class="timer" id="h-timer"></div>
+      <div class="muted">누가 라이어인지 이야기 나눠 보세요</div>
+      <div class="row"><button id="h-plus">+30초</button><button class="btn-primary" id="h-tovote">투표 시작</button></div>
+      ${secret}</section>`;
+  if (ph === 'vote') return `<section class="card center">${ri}
+      <div class="label">용의자 지목 중 ${H.candidates.length < H.roundIds.length ? '(동점자 재투표)' : ''}</div>
+      <div class="bignum"><span id="h-vcount">0</span> / <span id="h-vtotal">0</span></div>
+      <div class="muted small">참가자들이 각자 휴대폰에서 투표하고 있어요</div>
+      <div class="chips" id="h-vwait"></div>
+      <button class="btn-primary wide" id="h-closevote">투표 마감 &amp; 결과 공개</button>
+      ${secret}</section>`;
+  if (ph === 'tie') return `<section class="card center">${ri}
+      <div class="result-title">동점!</div>
+      <div class="muted">${H.tie.map(id => esc(hn(id))).join(', ')}</div>
+      <div class="row"><button class="btn-primary" id="h-revote">동점자끼리 재투표</button><button id="h-tieliar">라이어 승리로 처리</button></div>
+      ${secret}</section>${tallyHtml(H.tally, H.voteDetail, H.players, null)}`;
+  if (ph === 'guess') return revealHtml(H.liarId, H.voteDetail, H.players, H.roundIds, null) + `<section class="card center">${ri}
+      <div class="stamp red">발 각</div><div class="ok-text">최다 지목자가 라이어였습니다!</div>
+      <div class="muted">마지막 기회 — 라이어가 제시어를 맞히면 라이어 승리</div>
+      <div class="guess-box" id="h-guess"></div>
+      <div class="row"><button class="btn-ok" id="h-correct">정답 인정 (라이어 승)</button><button class="btn-primary" id="h-wrong">오답 (시민 승)</button></div>
+      <div class="muted small" style="margin-top:8px">라이어가 말로 답해도 진행자가 직접 판정할 수 있어요</div>
+      ${secret}</section>${tallyHtml(H.tally, null, H.players, H.accused)}`;
+  if (ph === 'end') return resultHtml({ result: H.result, liarId: H.liarId, word: H.word, liarWord: H.liarWord, guess: H.guess }, H.players)
+      + `<div class="row" style="margin-bottom:12px"><button class="btn-primary" id="h-again">다시하기 (주제 랜덤, 점수 유지)</button><button id="h-newgame">새 게임 설정</button></div>`
+      + revealHtml(H.liarId, H.voteDetail, H.players, H.roundIds, null)
+      + tallyHtml(H.tally, null, H.players, H.accused);
+  return '';
+}
+function bindHostMain(){
+  if (H.phase === 'lobby'){
+    makeQR(byId('h-qr'), joinUrl(H.code));
+    on('h-copy', () => copyText(joinUrl(H.code)));
+    byId('s-cat').value = H.settings.cat;
+    byId('s-mode').value = H.settings.mode;
+    byId('s-time').value = String(H.settings.time);
+    on('s-cat', e => { H.settings.cat = e.target.value; byId('s-custom-wrap').classList.toggle('hidden', H.settings.cat !== '__custom'); }, 'onchange');
+    on('s-mode', e => H.settings.mode = e.target.value, 'onchange');
+    on('s-time', e => H.settings.time = +e.target.value, 'onchange');
+    on('s-custom', e => H.settings.custom = e.target.value, 'oninput');
+    on('s-customname', e => H.settings.customName = e.target.value, 'oninput');
+    on('h-start', () => hostStartRound(false));
+    on('h-addbot', hostAddBot);
+    on('h-addbot3', () => { for (let i = 0; i < 3; i++) hostAddBot(); });
+    on('h-rmbot', hostRemoveBots);
+  }
+  on('h-abort', () => { if (confirm('이번 라운드를 중단하고 대기실로 갈까요? (점수 변동 없음)')) hostLobby(); });
+  on('h-prev', hostPrev); on('h-next', hostNext);
+  on('h-skipdisc', hostDiscuss); on('h-skipvote', () => hostStartVote());
+  on('h-plus', hostAddTime); on('h-tovote', () => hostStartVote());
+  on('h-closevote', () => {
+    const waiting = H.roundIds.filter(id => !H.votes[id] && (H.players.find(p => p.id === id) || {}).online).length;
+    if (waiting && !confirm(`아직 ${waiting}명이 투표하지 않았어요. 마감할까요?`)) return;
+    hostCloseVote();
+  });
+  on('h-revote', () => hostStartVote(H.tie));
+  on('h-tieliar', () => hostFinish('liar', '동점으로 라이어를 지목하지 못했어요.', 'escape'));
+  on('h-correct', () => hostFinish('liar', `라이어가 제시어 '${H.word}'를 맞혔어요!`, 'guess'));
+  on('h-wrong', () => hostFinish('citizen', '라이어 검거 성공! 제시어도 맞히지 못했어요.', 'caught'));
+  on('h-again', () => hostStartRound(true));
+  on('h-newgame', () => {
+    if (!confirm('점수를 모두 0으로 초기화하고 새 게임 설정 화면으로 갈까요?\n(점수를 이어가려면 취소하고 "다시하기"를 누르세요)')) return;
+    H.players.forEach(p => p.score = 0); H.used = {}; hostLobby();
+  });
+}
+function renderHost(){
+  if (!H.built) return;
+  hostAudio();
+  const key = H.phase + '|' + H.round + '|' + H.voteSeq;
+  if (key !== H.mainKey){ H.mainKey = key; byId('h-main').innerHTML = hostMainHtml(); bindHostMain(); }
+  const ph = H.phase;
+  const onlineCount = H.players.filter(p => p.online).length;
+  if (ph === 'lobby'){
+    const b = byId('h-start'); if (b) b.disabled = onlineCount < MIN_PLAYERS;
+    const hint = byId('h-starthint');
+    if (hint) hint.textContent = onlineCount < MIN_PLAYERS ? `접속 중 ${onlineCount}명 · 최소 ${MIN_PLAYERS}명이 모이면 시작할 수 있어요` : `접속 중인 ${onlineCount}명으로 시작합니다`;
+  } else if (ph === 'speaking'){
+    byId('h-speaker').textContent = hn(H.order[H.speakIdx]);
+    byId('h-sprog').textContent = `${H.speakIdx + 1} / ${H.order.length}번째`;
+    byId('h-order').innerHTML = orderHtml(H.order, H.speakIdx, H.players);
+    byId('h-next').textContent = H.speakIdx < H.order.length - 1 ? '다음 사람 ▶' : '자유 토론 시작 ▶';
+    byId('h-prev').disabled = H.speakIdx === 0;
+  } else if (ph === 'discuss'){
+    hostTick();
+  } else if (ph === 'vote'){
+    const voters = H.roundIds.map(id => H.players.find(p => p.id === id)).filter(Boolean);
+    byId('h-vcount').textContent = voters.filter(p => H.votes[p.id]).length;
+    byId('h-vtotal').textContent = voters.filter(p => p.online || H.votes[p.id]).length;
+    const wait = voters.filter(p => !H.votes[p.id] && p.online);
+    byId('h-vwait').innerHTML = wait.length ? wait.map(p => `<span class="chip">⏳ ${esc(p.name)}</span>`).join('') : '<span class="chip">✅ 모두 투표 완료</span>';
+  } else if (ph === 'guess'){
+    byId('h-guess').innerHTML = H.guess
+      ? `라이어의 답: <b>${esc(H.guess)}</b><div class="small" style="margin-top:6px">자동 판정: ${norm(H.guess) === norm(H.word) ? '✅ 제시어와 일치' : '❌ 제시어와 다름'}</div>`
+      : '<span class="muted">라이어가 휴대폰에 답을 입력하는 중…</span>';
+  }
+  // 하단 진행자 전용 바 (OBS에서 이 부분만 잘라내면 시청자에게는 안 보임)
+  const bar = byId('h-secretbar'), inGame = ph !== 'lobby';
+  bar.classList.toggle('hidden', !inGame);
+  byId('h-root').classList.toggle('has-bar', inGame);
+  if (inGame) bar.innerHTML = `<span class="sb-tag">진행자 전용</span>`
+    + `<span class="sb-liar"><span class="sb-k">라이어</span><b>${esc(hn(H.liarId))}</b></span>`
+    + `<span class="sb-word"><span class="sb-k">제시어</span><b>${esc(H.word)}</b></span>`
+    + (H.liarWord ? `<span><span class="sb-k">라이어 단어</span><b>${esc(H.liarWord)}</b></span>` : '');
+
+  const ct = byId('h-chattoggle');
+  ct.textContent = H.chatOn ? '💬 켜짐 · 끄기' : '🔇 꺼짐 · 켜기';
+  ct.className = 'small-btn ' + (H.chatOn ? 'btn-on' : 'btn-off');
+  // 참가자 목록
+  byId('h-count').textContent = `${onlineCount} 접속 / ${H.players.length}명 (최대 ${MAX_PLAYERS})`;
+  byId('h-plist').innerHTML = H.players.length ? H.players.map(p => {
+    let badge = '';
+    if (ph !== 'lobby' && !H.roundIds.includes(p.id)) badge = '<span class="badge">관전</span>';
+    else if (ph === 'vote') badge = H.votes[p.id] ? '<span class="badge ok">투표</span>' : '<span class="badge">대기</span>';
+    return `<li class="${p.online ? '' : 'off'}"><span class="dot ${p.online ? 'on' : ''}"></span><span class="pname">${p.bot ? '🤖 ' : ''}${esc(p.name)}</span>${badge}<span class="score">${p.score}</span>${ph === 'lobby' ? `<button class="x" data-kick="${p.id}" title="내보내기">✕</button>` : ''}</li>`;
+  }).join('') : '<li class="muted small">아직 아무도 없어요. QR이나 링크를 공유하세요!</li>';
+}
+
+/* ============================================================
+   참가자
+   ============================================================ */
+const P = {
+  peer: null, conn: null, code: '', name: '', id: null, joined: false, kicked: false, retries: 0, welcomeTimer: null,
+  state: null, roleMsg: null, revealed: false, myVote: null, voteSeq: -1, guessSent: null, timerEnd: null,
+  built: false, roleKey: '', mainKey: '', ticker: null, chat: [], lastChat: 0
+};
+function getToken(){
+  let t = store.get('liar_token');
+  if (!t){ t = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('liar_token', t); }
+  return t;
+}
+function psend(msg){ if (P.conn && P.conn.open){ try { P.conn.send(msg); } catch(e){} } }
+
+function playerJoin(code, name){
+  P.code = code; P.name = name; P.kicked = false; P.retries = 0;
+  if (!P.joined) renderConnecting('방에 연결하는 중...');
+  connectPlayer();
+}
+function connectPlayer(){
+  try { if (P.peer) P.peer.destroy(); } catch(e){}
+  P.conn = null;
+  const peer = new Peer(); P.peer = peer;
+  let settled = false;
+  const fail = reason => { if (settled) return; settled = true; clearTimeout(P.welcomeTimer); onPlayerConnFail(reason); };
+  clearTimeout(P.welcomeTimer);
+  P.welcomeTimer = setTimeout(() => fail('timeout'), 15000);
+  peer.on('open', () => {
+    const conn = peer.connect(PREFIX + P.code, { reliable: true, serialization: 'json' });
+    P.conn = conn;
+    conn.on('open', () => psend({ t: 'join', name: P.name, token: getToken() }));
+    conn.on('data', d => {
+      if (d && (d.t === 'welcome' || d.t === 'reject')){ settled = true; clearTimeout(P.welcomeTimer); }
+      onPlayerData(d);
+    });
+    conn.on('close', () => { if (P.conn === conn) onPlayerConnLost(); });
+    conn.on('error', () => {});
+  });
+  peer.on('error', err => {
+    if (err.type === 'peer-unavailable') fail('unavailable');
+    else if (['network','server-error','socket-error','socket-closed','browser-incompatible','webrtc','unavailable-id'].includes(err.type)) fail(err.type);
+  });
+}
+function onPlayerConnFail(reason){
+  if (P.kicked) return;
+  if (P.joined){ scheduleReconnect(); return; }
+  try { P.peer && P.peer.destroy(); } catch(e){}
+  const msg = reason === 'unavailable' ? '방을 찾을 수 없어요. 방 코드를 확인하거나, 진행자의 방이 열려 있는지 확인하세요.'
+    : reason === 'timeout' ? '연결 시간이 초과됐어요. 네트워크를 확인하고 다시 시도하세요.'
+    : '연결 오류가 발생했어요 (' + reason + '). 잠시 후 다시 시도하세요.';
+  store.del('liar_room');
+  renderHome(P.code, msg);
+}
+function onPlayerConnLost(){ if (P.kicked || !P.joined) return; scheduleReconnect(); }
+function scheduleReconnect(){
+  setConn(false);
+  P.retries++;
+  if (P.retries > 40){ const w = byId('p-connwarn'); if (w) w.innerHTML = '연결이 끊어졌어요. <button class="small-btn" onclick="P.retries=0;connectPlayer()">다시 연결</button>'; return; }
+  setTimeout(() => { if (!P.kicked && P.joined) connectPlayer(); }, 2000);
+}
+function setConn(ok){
+  const d = byId('p-conn'); if (d) d.classList.toggle('on', ok);
+  const w = byId('p-connwarn'); if (w){ w.classList.toggle('hidden', ok); if (!ok) w.textContent = '연결이 끊어졌어요. 다시 연결하는 중…'; }
+}
+function onPlayerData(d){
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'welcome'){
+    P.id = d.id; P.name = d.name; P.joined = true; P.retries = 0;
+    store.set('liar_room', P.code); store.set('liar_name', P.name);
+    if (!P.built) buildPlayerSkeleton();
+    setConn(true);
+  } else if (d.t === 'reject'){
+    const c = P.conn; P.conn = null; P.joined = false;
+    try { c && c.close(); P.peer && P.peer.destroy(); } catch(e){}
+    store.del('liar_room');
+    P.built = false;
+    renderHome(P.code, d.reason);
+  } else if (d.t === 'kicked'){
+    P.kicked = true; P.joined = false; P.built = false;
+    try { P.peer && P.peer.destroy(); } catch(e){}
+    store.del('liar_room');
+    app.innerHTML = `<div class="home"><div class="logo">🚪</div><div class="card center"><div>진행자가 방에서 내보냈어요.</div><button class="wide" style="margin-top:12px" id="k-home">처음으로</button></div></div>`;
+    on('k-home', () => renderHome(''));
+  } else if (d.t === 'chat'){
+    P.chat.push(d); if (P.chat.length > 100) P.chat.shift(); fillChatLog(byId('p-chatlog'), P.chat, P.id);
+  } else if (d.t === 'chatlog'){
+    P.chat = Array.isArray(d.list) ? d.list.slice(-100) : []; fillChatLog(byId('p-chatlog'), P.chat, P.id);
+  } else if (d.t === 'chatclear'){
+    P.chat = []; fillChatLog(byId('p-chatlog'), P.chat, P.id);
+  } else if (d.t === 'role'){
+    P.roleMsg = d; P.revealed = false; renderPlayer();
+  } else if (d.t === 'state'){
+    P.state = d;
+    if (d.voteSeq !== P.voteSeq){ P.voteSeq = d.voteSeq; P.myVote = null; }
+    P.timerEnd = d.timerLeft != null ? Date.now() + d.timerLeft : null;
+    renderPlayer();
+  }
+}
+function buildPlayerSkeleton(){
+  P.built = true; P.roleKey = ''; P.mainKey = '';
+  app.innerHTML = `<div class="player" id="p-root">
+    <header class="topbar">
+      <div class="brand"><span class="dot on" id="p-conn" style="display:inline-block;margin-right:6px;vertical-align:middle"></span>${esc(P.name)}</div>
+      <div class="muted small">방 ${esc(P.code)} · <b id="p-score" style="color:var(--hl)">0</b>점</div>
+    </header>
+    <div class="conn-warn hidden" id="p-connwarn"></div>
+    <div id="p-role"></div>
+    <div id="p-main"></div>
+    <div class="card hidden" id="p-chat">
+      <h3>채팅</h3>
+      <div class="chatlog" id="p-chatlog"></div>
+      <div class="chat-form"><input id="p-chatin" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="메시지 입력"><button id="p-chatsend" class="small-btn">전송</button></div>
+    </div>
+    <details class="card"><summary>용의자 명단 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
+      <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
+  </div>`;
+  on('p-leave', () => {
+    if (!confirm('방에서 나갈까요?')) return;
+    P.kicked = true; P.joined = false; P.built = false;
+    try { P.peer && P.peer.destroy(); } catch(e){}
+    store.del('liar_room'); renderHome('');
+  });
+  const say = () => {
+    const i = byId('p-chatin'), v = i.value.replace(/\s+/g, ' ').trim().slice(0, 100); if (!v) return;
+    if (Date.now() - P.lastChat < 700) return toast('너무 빨라요. 잠시 후 보내 주세요');
+    P.lastChat = Date.now(); psend({ t: 'chat', text: v }); i.value = '';
+  };
+  on('p-chatsend', say);
+  byId('p-chatin').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) say(); };
+  fillChatLog(byId('p-chatlog'), P.chat, P.id);
+  if (!P.ticker) P.ticker = setInterval(playerTick, 250);
+  renderPlayer();
+}
+function playerTick(){
+  const el = byId('p-timer'); if (!el) return;
+  if (!P.timerEnd){ el.textContent = '제한 없음'; return; }
+  const left = P.timerEnd - Date.now();
+  el.textContent = left > 0 ? fmtTime(left) : '시간 종료!';
+  el.classList.toggle('over', left <= 10000);
+}
+function roleHtml(s, inRound){
+  if (s.phase === 'lobby') return `<div class="card center"><div class="label">대기 중</div><div style="font-family:var(--display);font-size:22px">진행자가 게임을 시작하길 기다리는 중…</div></div>`;
+  if (!inRound) return `<div class="card center muted">이번 라운드는 관전 중이에요. 다음 라운드부터 참여합니다.</div>`;
+  const r = P.roleMsg;
+  if (!r || r.round !== s.round) return `<div class="card center muted">제시어 받는 중…</div>`;
+  let inner;
+  if (!P.revealed) inner = `<div class="reveal-hint">눌러서 내 제시어 확인</div><div class="muted small">주변 사람이 보지 않게 확인하세요</div>`;
+  else if (r.word === null) inner = `<div class="stamp">LIAR</div><div class="role-liar">당신이 라이어입니다</div><div class="muted small">다른 사람들의 설명을 듣고 제시어를 추리하세요. 들키지 마세요!</div><div class="muted small" style="margin-top:10px">다시 누르면 가려집니다</div>`;
+  else inner = `<div class="muted small">제시어</div><div class="role-word">${esc(r.word)}</div><div class="muted small">다시 누르면 가려집니다</div>`;
+  return `<button class="role-card ${P.revealed ? 'open' : ''}" id="p-rolebtn"><span class="classified">기밀</span><div class="role-cat">주제 · <b style="color:var(--text)">${esc(r.category)}</b></div>${inner}</button>`;
+}
+function playerMainHtml(s, me, inRound){
+  const L = s.players;
+  const rIds = L.filter(p => p.inRound).map(p => p.id);
+  switch (s.phase){
+    case 'lobby': return `<div class="card center"><div class="label">참가자</div><div class="bignum"><span id="p-lobbycount">0</span> <span class="muted" style="font-size:20px">/ ${MAX_PLAYERS}</span></div></div>`;
+    case 'speaking': return `<div class="card center"><div class="label">증언 중</div><div class="speaker" id="p-speaker"></div><div id="p-myturn"></div></div>
+      <div class="card center"><div class="label">증언 순서</div><ol class="order" id="p-order"></ol></div>`;
+    case 'discuss': return `<div class="card center"><div class="label">심문 시간 · 자유 토론</div><div class="timer" id="p-timer"></div><div class="muted">누가 라이어인지 이야기 나눠 보세요</div></div>`;
+    case 'vote': {
+      if (!inRound) return `<div class="card center muted">투표가 진행 중이에요 (관전 중)</div>`;
+      const cands = s.candidates.filter(id => id !== P.id);
+      const re = s.candidates.length < L.filter(p => p.inRound).length;
+      return `<div class="card"><h3>라이어로 의심되는 사람을 지목하세요</h3>${re ? '<div class="muted small">동점자 재투표</div>' : ''}
+        <div class="vote-grid">${cands.map(id => `<button class="vbtn" data-vote="${id}">${esc(nmFrom(L, id))}</button>`).join('')}</div>
+        <div class="muted small center" id="p-votestatus" style="margin-top:10px"></div></div>`;
+    }
+    case 'tie': return `<div class="card center"><div class="result-title">동점!</div><div class="muted">진행자의 결정을 기다리는 중이에요</div></div>${tallyHtml(s.tally, s.voteDetail, L, null)}`;
+    case 'guess': {
+      const submitted = s.guess || (P.guessSent && P.guessSent.round === s.round ? P.guessSent.text : null);
+      if (P.id === s.liarId){
+        if (submitted) return `<div class="card center"><div class="label">제출한 답</div><div class="big">${esc(submitted)}</div><div class="muted small" style="margin-top:8px">진행자의 판정을 기다리는 중…</div></div>` + revealHtml(s.liarId, s.voteDetail, L, rIds, P.id);
+        return `<div class="card center"><div class="stamp red">발 각</div><div class="role-liar" style="font-size:24px;color:#e0474f">정체가 들통났습니다</div>
+          <div>${s.mode === 'fool' ? '사실 당신이 <b>바보 라이어</b>였어요. 받은 단어는 다른 단어였답니다.<br>' : ''}마지막 기회! 제시어를 맞히면 라이어가 이겨요.</div>
+          <input id="p-guess" maxlength="30" placeholder="제시어 입력" style="margin-top:12px;text-align:center;font-size:18px">
+          <button class="btn-primary wide" id="p-guessbtn" style="margin-top:8px">제출</button></div>` + revealHtml(s.liarId, s.voteDetail, L, rIds, P.id);
+      }
+      return revealHtml(s.liarId, s.voteDetail, L, rIds, P.id) + `<div class="card center"><div class="stamp red">발 각</div><div class="ok-text">최다 지목자가 라이어였습니다!</div>
+        <div class="muted" style="margin-top:6px">${submitted ? `라이어의 답: <b style="color:var(--text)">${esc(submitted)}</b> — 진행자 판정 중` : '마지막 기회 — 라이어가 제시어를 맞히는 중…'}</div></div>${tallyHtml(s.tally, null, L, s.accused)}`;
+    }
+    case 'end': return resultHtml(s, L) + revealHtml(s.liarId, s.voteDetail, L, rIds, P.id) + tallyHtml(s.tally, null, L, s.accused) + `<div class="muted small center">진행자가 다음 라운드를 시작하길 기다리는 중…</div>`;
+  }
+  return '';
+}
+function bindPlayerMain(s){
+  document.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => {
+    P.myVote = b.dataset.vote; psend({ t: 'vote', target: P.myVote }); updatePlayerMain(P.state);
+  });
+  const submit = () => {
+    const v = byId('p-guess').value.trim(); if (!v) return;
+    psend({ t: 'guess', text: v }); P.guessSent = { round: s.round, text: v }; P.mainKey = ''; renderPlayer();
+  };
+  on('p-guessbtn', submit);
+  const g = byId('p-guess'); if (g) g.onkeydown = e => { if (e.key === 'Enter') submit(); };
+}
+function updatePlayerMain(s){
+  const L = s.players;
+  if (s.phase === 'lobby'){ const c = byId('p-lobbycount'); if (c) c.textContent = L.length; }
+  if (s.phase === 'speaking'){
+    const cur = s.order[s.speakIdx];
+    byId('p-speaker').textContent = nmFrom(L, cur);
+    byId('p-myturn').innerHTML = cur === P.id ? '<div class="myturn">당신의 증언 차례 — 제시어를 한 문장으로 설명하세요<br><span class="small" style="font-weight:400">너무 쉽게 말하면 라이어가 눈치채요</span></div>' : '';
+    byId('p-order').innerHTML = orderHtml(s.order, s.speakIdx, L);
+  }
+  if (s.phase === 'discuss') playerTick();
+  if (s.phase === 'vote'){
+    document.querySelectorAll('[data-vote]').forEach(b => b.classList.toggle('sel', b.dataset.vote === P.myVote));
+    const st = byId('p-votestatus'), me = L.find(p => p.id === P.id);
+    if (st) st.textContent = P.myVote ? `${nmFrom(L, P.myVote)}님에게 투표했어요 · 마감 전까지 바꿀 수 있어요` : (me && me.voted ? '투표 완료 · 다시 눌러서 바꿀 수 있어요' : '아직 투표하지 않았어요');
+  }
+}
+function renderPlayer(){
+  const s = P.state; if (!s || !P.built) return;
+  playerAudio(s);
+  const me = s.players.find(p => p.id === P.id);
+  byId('p-score').textContent = me ? me.score : 0;
+  const inRound = !!(me && me.inRound && s.phase !== 'lobby');
+  const rk = s.phase === 'lobby' ? 'lobby' : inRound ? 'r' + (P.roleMsg ? P.roleMsg.round : '?') + '-' + s.round + (P.revealed ? 'o' : 'c') : 'spec' + s.round;
+  if (rk !== P.roleKey){
+    P.roleKey = rk; byId('p-role').innerHTML = roleHtml(s, inRound);
+    on('p-rolebtn', () => { P.revealed = !P.revealed; renderPlayer(); });
+  }
+  const gk = s.phase === 'guess' ? (s.guess ? 'g' : P.guessSent && P.guessSent.round === s.round ? 's' : 'n') : '';
+  const mk = [s.phase, s.round, s.voteSeq, gk, inRound ? 'i' : 's', s.phase === 'vote' ? s.candidates.join(',') : ''].join('|');
+  if (mk !== P.mainKey){ P.mainKey = mk; byId('p-main').innerHTML = playerMainHtml(s, me, inRound); bindPlayerMain(s); }
+  updatePlayerMain(s);
+  byId('p-chat').classList.toggle('hidden', !s.chatOn);
+  byId('p-count').textContent = s.players.length;
+  byId('p-list').innerHTML = s.players.map(p => `<li class="${p.id === P.id ? 'me' : ''} ${p.online ? '' : 'off'}">${esc(p.name)} · ${p.score}점</li>`).join('');
+}
+
+/* ---------------- 시작 ---------------- */
+(function init(){
+  const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  // 새로고침한 참가자는 같은 방으로 자동 재입장
+  if (room && store.get('liar_room') === room && store.get('liar_name') && typeof Peer !== 'undefined') playerJoin(room, store.get('liar_name'));
+  else renderHome(room);
+})();
+</script>
+</body>
+</html>
