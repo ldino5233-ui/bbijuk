@@ -179,6 +179,24 @@ details summary{cursor:pointer}
 .mine{display:inline-block;margin:4px 0 2px;padding:6px 14px;border-radius:4px;font-weight:700;border:1px solid #4a3d2e;color:var(--muted)}
 .mine.ok{border-color:var(--ok);color:var(--ok);background:rgba(127,168,106,.1)}
 .mine.bad{border-color:#e0474f;color:#e0474f;background:rgba(179,36,44,.1)}
+.chat-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.chat-head h3{margin:0}
+.chatlog{height:220px;overflow-y:auto;background:#0e0c0a;border:1px solid #2f281f;border-radius:4px;padding:8px;font-size:14px;display:flex;flex-direction:column;gap:3px}
+.chatlog .cl{word-break:break-all;line-height:1.4}
+.chatlog .cl b{color:var(--paper);margin-right:4px}
+.chatlog .cl.me b{color:var(--gold)}
+.chatlog .cl.host{color:var(--gold)}
+.chatlog .cl.host b{color:#ff8a90}
+.chatlog .cl.sys{color:var(--muted);font-size:12px;text-align:center;font-family:var(--mono)}
+.chat-form{display:flex;gap:6px;margin-top:8px}
+.chat-form input{padding:9px 10px}
+.chat-form button{flex:none}
+.chat-off{color:var(--muted);font-size:13px;text-align:center;padding:8px 0}
+.btn-on{border-color:var(--ok);color:var(--ok)}
+.btn-off{border-color:#6a2226;color:#e07a7f}
+.pts-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+@media (max-width:520px){.pts-grid{grid-template-columns:1fr}}
+.pts-list{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#000e;border:1px solid #5a4a35;color:var(--text);padding:10px 16px;border-radius:4px;font-size:14px;z-index:60;max-width:90vw;text-align:center}
 </style>
 </head>
@@ -191,19 +209,29 @@ details summary{cursor:pointer}
    진행자 브라우저가 서버 역할을 하고, 참가자는 PeerJS(WebRTC)로 직접 연결됩니다.
    별도 서버 없이 GitHub Pages 같은 정적 호스팅에서 동작합니다.
    ============================================================ */
+const POINTS = { escape: 3, guess: 3, vote: 1, team: 1 };   // 고정 점수 규칙
 const PREFIX = 'liargame-kr-v1-';   // 다른 사람의 게임과 방 ID가 겹치지 않게 하는 접두어
 const MAX_PLAYERS = 20;
 const MIN_PLAYERS = 3;
 
 const WORDS = {
-  '음식': ['김치찌개','된장찌개','비빔밥','불고기','삼겹살','떡볶이','순대','라면','짜장면','짬뽕','탕수육','치킨','피자','햄버거','초밥','냉면','칼국수','김밥','만두','갈비탕','삼계탕','족발','보쌈','파스타','스테이크','카레','돈까스','우동','마라탕','붕어빵','호떡','아이스크림','샌드위치','쌀국수','감자탕'],
-  '동물': ['강아지','고양이','사자','호랑이','코끼리','기린','얼룩말','판다','원숭이','펭귄','돌고래','상어','고래','독수리','부엉이','앵무새','토끼','거북이','뱀','악어','캥거루','코알라','하마','곰','여우','늑대','다람쥐','햄스터','낙타','문어','오징어','개구리','사슴','말','젖소'],
-  '직업': ['의사','간호사','경찰관','소방관','선생님','요리사','미용사','변호사','판사','기자','아나운서','가수','배우','개그맨','운동선수','파일럿','승무원','택배기사','프로그래머','디자이너','사진작가','농부','어부','군인','우주비행사','약사','수의사','건축가','바리스타','웹툰작가','유튜버','마술사','택시기사','은행원','소설가'],
-  '장소': ['학교','병원','공항','지하철역','놀이공원','동물원','수족관','영화관','도서관','박물관','찜질방','PC방','노래방','편의점','백화점','카페','헬스장','수영장','해수욕장','캠핑장','스키장','경찰서','소방서','우체국','은행','교회','절','결혼식장','미용실','시장','호텔','대학교','군대','볼링장','캠퍼스'],
-  '스포츠': ['축구','야구','농구','배구','탁구','테니스','배드민턴','골프','수영','마라톤','태권도','유도','복싱','레슬링','양궁','펜싱','스키','스노보드','피겨스케이팅','쇼트트랙','볼링','당구','사이클','서핑','클라이밍','요가','씨름','핸드볼','럭비','아이스하키','승마','역도','체조','컬링','e스포츠'],
-  '물건': ['냉장고','세탁기','에어컨','선풍기','전자레인지','노트북','스마트폰','이어폰','우산','안경','시계','지갑','가방','칫솔','거울','베개','이불','의자','책상','침대','소파','텔레비전','리모컨','가위','볼펜','지우개','연필','컵','숟가락','젓가락','냄비','프라이팬','헤어드라이어','청소기','손톱깎이'],
-  '나라': ['한국','일본','중국','미국','캐나다','멕시코','브라질','아르헨티나','영국','프랑스','독일','이탈리아','스페인','포르투갈','네덜란드','스위스','러시아','인도','태국','베트남','필리핀','인도네시아','호주','뉴질랜드','이집트','남아공','튀르키예','그리스','사우디아라비아','몽골','싱가포르','스웨덴','노르웨이','핀란드','케냐'],
-  '과일·채소': ['사과','배','포도','딸기','수박','참외','복숭아','바나나','오렌지','귤','레몬','키위','망고','파인애플','체리','블루베리','감','자몽','멜론','아보카도','당근','감자','고구마','양파','마늘','오이','토마토','배추','브로콜리','시금치','버섯','옥수수','호박','가지','파프리카']
+  '음식': ['김치찌개','된장찌개','비빔밥','불고기','삼겹살','떡볶이','순대','라면','짜장면','짬뽕','탕수육','치킨','피자','햄버거','초밥','냉면','칼국수','김밥','만두','갈비탕','삼계탕','족발','보쌈','파스타','스테이크','카레','돈까스','우동','마라탕','붕어빵','호떡','아이스크림','샌드위치','쌀국수','감자탕','부대찌개','순두부찌개','김치볶음밥','잡채','닭갈비','찜닭','곱창','막창','육회','회','해물파전','김치전','떡국','미역국','설렁탕','국밥','양꼬치','훠궈','타코','핫도그','오므라이스','규동','라멘','팟타이','짜파게티','어묵','닭강정','전복죽','비빔냉면','쭈꾸미볶음','낙지볶음','김치찜','제육볶음'],
+  '동물': ['강아지','고양이','사자','호랑이','코끼리','기린','얼룩말','판다','원숭이','펭귄','돌고래','상어','고래','독수리','부엉이','앵무새','토끼','거북이','뱀','악어','캥거루','코알라','하마','곰','여우','늑대','다람쥐','햄스터','낙타','문어','오징어','개구리','사슴','말','젖소','돼지','닭','오리','양','염소','고릴라','침팬지','치타','표범','하이에나','코뿔소','북극곰','물개','해파리','불가사리','게','가재','새우','나비','벌','개미','거미','모기','잠자리','무당벌레','달팽이','고슴도치','너구리','두더지','박쥐','공작새','홍학','까마귀','비둘기','참새','백조','미어캣','나무늘보','알파카','수달'],
+  '직업': ['의사','간호사','경찰관','소방관','선생님','요리사','미용사','변호사','판사','기자','아나운서','가수','배우','개그맨','운동선수','파일럿','승무원','택배기사','프로그래머','디자이너','사진작가','농부','어부','군인','우주비행사','약사','수의사','건축가','바리스타','웹툰작가','유튜버','마술사','택시기사','은행원','소설가','치과의사','한의사','검사','경호원','탐정','제빵사','소믈리에','바텐더','플로리스트','네일아티스트','메이크업아티스트','모델','성우','작곡가','지휘자','피아니스트','화가','조각가','큐레이터','사서','통역사','번역가','상담사','사회복지사','보육교사','물리치료사','환경미화원','경비원','집배원','버스기사','기관사','선장','정비사','목수','전기기사','배관공','과학자','교수','국회의원','대통령','외교관','스튜어디스','프로게이머','BJ','쇼호스트','웨딩플래너','부동산중개사','회계사','세무사','공무원'],
+  '장소': ['학교','병원','공항','지하철역','놀이공원','동물원','수족관','영화관','도서관','박물관','찜질방','PC방','노래방','편의점','백화점','카페','헬스장','수영장','해수욕장','캠핑장','스키장','경찰서','소방서','우체국','은행','교회','절','결혼식장','미용실','시장','호텔','대학교','군대','볼링장','기차역','버스터미널','고속도로휴게소','주유소','세차장','주차장','마트','약국','치과','한의원','장례식장','법원','시청','구청','교도소','유치원','독서실','학원','코인세탁소','사우나','키즈카페','방탈출카페','만화카페','보드게임카페','오락실','클럽','포장마차','술집','고깃집','횟집','빵집','꽃집','서점','문구점','무인도','사막','정글','남극','우주정거장','등대','동굴','폭포','온천','목장','과수원','공장','항구','성당','궁궐'],
+  '스포츠': ['축구','야구','농구','배구','탁구','테니스','배드민턴','골프','수영','마라톤','태권도','유도','복싱','레슬링','양궁','펜싱','스키','스노보드','피겨스케이팅','쇼트트랙','볼링','당구','사이클','서핑','클라이밍','요가','씨름','핸드볼','럭비','아이스하키','승마','역도','체조','컬링','e스포츠','미식축구','크리켓','스쿼시','족구','피구','줄넘기','단거리달리기','높이뛰기','멀리뛰기','장대높이뛰기','허들','창던지기','원반던지기','투포환','사격','카누','조정','요트','수상스키','다이빙','싱크로나이즈드스위밍','수구','스피드스케이팅','봅슬레이','스켈레톤','루지','바이애슬론','스키점프','철인3종','근대5종','주짓수','킥복싱','무에타이','검도','합기도','우슈','필라테스','크로스핏','스케이트보드','인라인스케이트','패러글라이딩','번지점프','스카이다이빙','낚시','등산','게이트볼','세팍타크로','비치발리볼','풋살','하키'],
+  '물건': ['냉장고','세탁기','에어컨','선풍기','전자레인지','노트북','스마트폰','이어폰','우산','안경','시계','지갑','가방','칫솔','거울','베개','이불','의자','책상','침대','소파','텔레비전','리모컨','가위','볼펜','지우개','연필','컵','숟가락','젓가락','냄비','프라이팬','헤어드라이어','청소기','손톱깎이','치약','샴푸','수건','비누','면도기','빗','휴지','물티슈','쓰레기통','빗자루','걸레','다리미','정수기','밥솥','토스터','믹서기','커피머신','에어프라이어','가습기','공기청정기','전기장판','손전등','건전지','충전기','멀티탭','마우스','키보드','모니터','프린터','계산기','달력','액자','화분','캔들','향수','립스틱','마스크','장갑','목도리','모자','신발','슬리퍼','열쇠','자물쇠','망치','드라이버','줄자','테이프','풀','스테이플러','돋보기','망원경','카메라','텀블러'],
+  '나라': ['한국','일본','중국','미국','캐나다','멕시코','브라질','아르헨티나','영국','프랑스','독일','이탈리아','스페인','포르투갈','네덜란드','스위스','러시아','인도','태국','베트남','필리핀','인도네시아','호주','뉴질랜드','이집트','남아공','튀르키예','그리스','사우디아라비아','몽골','싱가포르','스웨덴','노르웨이','핀란드','케냐','덴마크','벨기에','오스트리아','폴란드','체코','헝가리','아일랜드','아이슬란드','우크라이나','크로아티아','칠레','페루','콜롬비아','쿠바','자메이카','모로코','나이지리아','에티오피아','탄자니아','이스라엘','이란','이라크','아랍에미리트','카타르','파키스탄','네팔','스리랑카','말레이시아','캄보디아','라오스','미얀마','대만','북한','카자흐스탄','우즈베키스탄','피지','마다가스카르','바티칸','모나코','룩셈부르크'],
+  '과일·채소': ['사과','배','포도','딸기','수박','참외','복숭아','바나나','오렌지','귤','레몬','키위','망고','파인애플','체리','블루베리','감','자몽','멜론','아보카도','당근','감자','고구마','양파','마늘','오이','토마토','배추','브로콜리','시금치','버섯','옥수수','호박','가지','파프리카','자두','살구','석류','무화과','라임','코코넛','두리안','리치','용과','패션프루트','한라봉','샤인머스캣','대추','밤','유자','매실','오디','방울토마토','무','대파','쪽파','부추','상추','깻잎','양배추','콜리플라워','셀러리','아스파라거스','연근','우엉','도라지','고사리','콩나물','숙주','피망','고추','생강','비트','케일','청경채','단호박','애호박','양상추','미나리'],
+  '탈것': ['자동차','버스','택시','트럭','오토바이','자전거','킥보드','기차','KTX','지하철','비행기','헬리콥터','배','요트','잠수함','로켓','우주선','열기구','구급차','소방차','경찰차','레미콘','굴착기','지게차','트랙터','유모차','휠체어','케이블카','곤돌라','모노레일','크루즈','카누','제트스키','스포츠카','캠핑카','마차','인력거','썰매','리무진','견인차','쓰레기차','덤프트럭','이층버스','스쿨버스','전동휠','스케이트보드','행글라이더','비행선','드론','트램'],
+  '자연·날씨': ['비','눈','바람','태풍','번개','천둥','무지개','안개','우박','황사','미세먼지','장마','폭염','한파','소나기','서리','이슬','구름','해','달','별','은하수','유성','일식','월식','오로라','지진','화산','쓰나미','홍수','가뭄','산','바다','강','호수','폭포','계곡','사막','빙하','섬','동굴','숲','초원','늪','절벽','해변','노을','일출','고드름','눈사람','단풍','벚꽃'],
+  '음악·악기': ['피아노','기타','바이올린','첼로','드럼','플루트','트럼펫','색소폰','하모니카','우쿨렐레','하프','실로폰','탬버린','캐스터네츠','트라이앵글','리코더','클라리넷','오보에','호른','튜바','콘트라베이스','베이스기타','전자기타','신디사이저','가야금','거문고','해금','장구','꽹과리','북','단소','대금','아코디언','오카리나','마림바','오르간','칼림바','심벌즈','징','비올라','트롬본','하프시코드','백파이프','메트로놈','마이크','앰프','턴테이블','지휘봉','악보','보면대'],
+  '취미·놀이': ['독서','영화감상','게임','낚시','등산','캠핑','요리','베이킹','그림그리기','사진찍기','뜨개질','십자수','퍼즐','레고','보드게임','체스','바둑','장기','화투','윷놀이','제기차기','공기놀이','숨바꼭질','술래잡기','가위바위보','끝말잇기','노래방','춤','악기연주','여행','드라이브','쇼핑','맛집탐방','원예','반려식물','수집','다꾸','캘리그라피','명상','러닝','자전거타기','볼링','당구','방탈출','마술','종이접기','연날리기','비눗방울','모래성쌓기','눈싸움','썰매타기','팽이치기'],
+  '옷·패션': ['티셔츠','셔츠','블라우스','니트','후드티','맨투맨','청바지','슬랙스','반바지','치마','원피스','정장','넥타이','조끼','코트','패딩','점퍼','가디건','트렌치코트','레깅스','잠옷','수영복','한복','교복','양말','스타킹','운동화','구두','샌들','부츠','슬리퍼','하이힐','모자','비니','선글라스','귀걸이','목걸이','반지','팔찌','시계','벨트','백팩','클러치','스카프','목도리','장갑','우비','앞치마','턱시도','웨딩드레스'],
+  '음료·디저트': ['아메리카노','카페라떼','카푸치노','바닐라라떼','녹차','홍차','밀크티','버블티','핫초코','식혜','수정과','콜라','사이다','오렌지주스','레몬에이드','스무디','우유','두유','요구르트','막걸리','소주','맥주','와인','칵테일','위스키','케이크','마카롱','도넛','크로플','와플','팬케이크','쿠키','브라우니','티라미수','푸딩','젤리','초콜릿','사탕','빙수','약과','떡','붕어빵','호떡','탕후루','크루아상','츄러스','에그타르트','슈크림','치즈케이크','아이스크림'],
+  '신체': ['머리','머리카락','이마','눈썹','눈','속눈썹','코','입','입술','이빨','혀','귀','볼','턱','목','어깨','팔','팔꿈치','손목','손','손가락','손톱','가슴','배','배꼽','허리','엉덩이','다리','무릎','발목','발','발가락','발뒤꿈치','등','척추','심장','폐','위','간','뇌','뼈','근육','피부','혈관','보조개','주근깨','쇄골','정강이','종아리','겨드랑이'],
+  '학교생활': ['교실','칠판','분필','교과서','공책','필통','사물함','급식','운동장','체육관','강당','교무실','보건실','과학실','음악실','미술실','도서실','매점','교복','명찰','출석부','시간표','쉬는시간','점심시간','조회','종례','수업종','시험','중간고사','기말고사','수행평가','숙제','방학','개학식','졸업식','입학식','운동회','소풍','수학여행','반장','담임선생님','전학생','짝꿍','지각','조퇴','상장','성적표','학생회','동아리','축제','학부모상담'],
+  '명절·기념일': ['설날','추석','크리스마스','생일','어린이날','어버이날','스승의날','발렌타인데이','화이트데이','빼빼로데이','핼러윈','새해','결혼기념일','돌잔치','환갑','졸업식','입학식','성년의날','한글날','광복절','삼일절','현충일','개천절','석가탄신일','제야의종','세배','세뱃돈','송편','떡국','차례','성묘','윷놀이','연날리기','트리','산타클로스','선물','케이크','촛불','폭죽','불꽃놀이','카네이션','초콜릿','사탕','호박등','코스튬','송년회','신년회','집들이','백일','웨딩']
 };
 const CATS = Object.keys(WORDS);
 
@@ -283,6 +311,10 @@ function revealHtml(liarId, detail, list, roundIds, meId){
 }
 function resultHtml(r, list){
   const liarWin = r.result.winner === 'liar';
+  const ents = Object.entries(r.result.delta || {}).sort((a, b) => b[1] - a[1]);
+  const ptsHtml = ents.length
+    ? `<div class="label" style="margin-top:16px">이번 라운드 획득 점수</div><div class="pts-list">${ents.map(([id, n]) => `<span class="rname">${esc(nmFrom(list, id))} <b style="color:var(--gold)">+${n}</b></span>`).join('')}</div>`
+    : '<div class="muted small" style="margin-top:12px">이번 라운드 점수 변동 없음</div>';
   return `<div class="card center result ${liarWin ? 'liar' : 'citizen'}">
     <div class="stamp ${liarWin ? 'red' : 'green'}">${liarWin ? '미 제' : '검 거'}</div>
     <div class="result-title">${liarWin ? '라이어가 빠져나갔다' : '사건 해결 — 시민 승리'}</div>
@@ -293,7 +325,7 @@ function resultHtml(r, list){
       ${r.liarWord ? `<div><div class="label">라이어가 받은 단어</div><div class="big">${esc(r.liarWord)}</div></div>` : ''}
       ${r.guess ? `<div><div class="label">라이어의 추측</div><div class="big">${esc(r.guess)}</div></div>` : ''}
     </div>
-    <div class="muted small" style="margin-top:12px">${liarWin ? '라이어 +3점' : '라이어를 제외한 참가자 +1점'}</div>
+    ${ptsHtml}
   </div>`;
 }
 
@@ -338,6 +370,7 @@ function renderConnecting(msg){
 const H = {
   peer: null, code: null, players: [], nextId: 1, built: false, mainKey: '',
   settings: { cat: '__random', custom: '', customName: '직접 입력', mode: 'normal', time: 120 },
+  chat: [], chatSeq: 0, chatOn: true,
   phase: 'lobby', round: 0, category: '', word: '', liarWord: null, liarId: null, roundMode: 'normal', roundTime: 120,
   roundIds: [], order: [], speakIdx: 0, timerEnd: null,
   votes: {}, voteSeq: 0, candidates: [], tally: null, voteDetail: null, tie: null, accused: null, guess: null, result: null,
@@ -383,7 +416,7 @@ function publicState(){
   const reveal = ph === 'tie' || ph === 'guess' || ph === 'end';
   const caught = ph === 'guess' || ph === 'end';
   return {
-    t: 'state', phase: ph, round: H.round, category: ph === 'lobby' ? null : H.category, mode: H.roundMode,
+    t: 'state', chatOn: H.chatOn, phase: ph, round: H.round, category: ph === 'lobby' ? null : H.category, mode: H.roundMode,
     players: H.players.map(p => ({ id: p.id, name: p.name, score: p.score, online: p.online, inRound: H.roundIds.includes(p.id), voted: ph === 'vote' && !!H.votes[p.id] })),
     order: H.order, speakIdx: H.speakIdx,
     timerLeft: H.timerEnd ? Math.max(0, H.timerEnd - Date.now()) : null,
@@ -407,8 +440,42 @@ function onHostData(conn, d){
     if (H.phase !== 'guess' || p.id !== H.liarId || H.guess) return;
     const g = String(d.text || '').trim().slice(0, 30); if (!g) return;
     H.guess = g; broadcast();
+  } else if (d.t === 'chat'){
+    if (!H.chatOn) return;
+    const text = String(d.text || '').replace(/\s+/g, ' ').trim().slice(0, 100); if (!text) return;
+    const now = Date.now(); if (p.lastChat && now - p.lastChat < 700) return;   // 도배 방지
+    p.lastChat = now;
+    hostChatPush(p.id, p.name, text);
   }
 }
+/* ----- 채팅 ----- */
+function hostChatPush(from, name, text){
+  const m = { t: 'chat', n: ++H.chatSeq, from, name, text };
+  H.chat.push(m); if (H.chat.length > 100) H.chat.shift();
+  H.players.forEach(p => hsend(p, m));
+  renderHostChat();
+}
+function hostSetChat(onOff){
+  H.chatOn = onOff;
+  hostChatPush('sys', '', onOff ? '진행자가 채팅을 켰어요' : '진행자가 채팅을 껐어요');
+  broadcast();
+}
+function hostClearChat(){
+  if (!confirm('채팅 기록을 모두 지울까요? (참가자 화면에서도 지워져요)')) return;
+  H.chat = []; H.players.forEach(p => hsend(p, { t: 'chatclear' })); renderHostChat();
+}
+function chatLineHtml(m, meId){
+  if (m.from === 'sys') return `<div class="cl sys">${esc(m.text)}</div>`;
+  if (m.from === 'host') return `<div class="cl host"><b>📢 진행자</b>${esc(m.text)}</div>`;
+  return `<div class="cl ${m.from === meId ? 'me' : ''}"><b>${esc(m.name)}</b>${esc(m.text)}</div>`;
+}
+function fillChatLog(el, list, meId){
+  if (!el) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.innerHTML = list.length ? list.map(m => chatLineHtml(m, meId)).join('') : '<div class="cl sys">아직 메시지가 없어요</div>';
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+function renderHostChat(){ fillChatLog(byId('h-chatlog'), H.chat, null); }
 function hostJoin(conn, d){
   const name = String(d.name || '').trim().slice(0, 10);
   const token = String(d.token || '').slice(0, 64);
@@ -429,6 +496,7 @@ function hostJoin(conn, d){
     H.players.push(p);
   }
   hsend(p, { t: 'welcome', id: p.id, name: p.name, code: H.code });
+  hsend(p, { t: 'chatlog', list: H.chat });
   if (H.phase !== 'lobby' && H.roundIds.includes(p.id) && p.roleMsg) hsend(p, p.roleMsg);
   broadcast();
 }
@@ -502,12 +570,18 @@ function hostCloseVote(){
   if (top.length !== 1){ H.tie = top; H.phase = 'tie'; broadcast(); return; }
   H.accused = top[0];
   if (H.accused === H.liarId){ H.phase = 'guess'; H.guess = null; broadcast(); }
-  else hostFinish('liar', `${hn(H.accused)}님은 라이어가 아니었어요. 라이어 검거 실패!`);
+  else hostFinish('liar', `${hn(H.accused)}님은 라이어가 아니었어요. 라이어 검거 실패!`, 'escape');
 }
-function hostFinish(winner, reason){
-  H.result = { winner, reason };
-  if (winner === 'liar'){ const l = H.players.find(p => p.id === H.liarId); if (l) l.score += 3; }
-  else H.players.forEach(p => { if (H.roundIds.includes(p.id) && p.id !== H.liarId) p.score += 1; });
+// how: 'escape'(검거 실패·동점) | 'guess'(검거됐지만 제시어 맞힘) | 'caught'(시민 승리)
+function hostFinish(winner, reason, how){
+  const pt = POINTS, delta = {};
+  const add = (id, n) => { n = +n || 0; if (n) delta[id] = (delta[id] || 0) + n; };
+  if (winner === 'liar') add(H.liarId, how === 'guess' ? pt.guess : pt.escape);
+  else H.roundIds.forEach(id => { if (id !== H.liarId) add(id, pt.team); });
+  // 라이어를 정확히 지목한 사람은 승패와 관계없이 개인 점수 (마지막 투표 기준)
+  (H.voteDetail || []).forEach(v => { if (v.target === H.liarId && v.voter !== H.liarId) add(v.voter, pt.vote); });
+  Object.entries(delta).forEach(([id, n]) => { const p = H.players.find(x => x.id === id); if (p) p.score += n; });
+  H.result = { winner, reason, delta };
   H.phase = 'end'; H.timerEnd = null; broadcast();
 }
 function hostLobby(){
@@ -526,10 +600,18 @@ function buildHostSkeleton(){
     </header>
     <div class="host-grid">
       <main id="h-main"></main>
-      <aside class="card" id="h-side">
-        <div class="side-head"><h3>용의자 명단</h3><span id="h-count" class="muted small"></span></div>
-        <ul class="plist" id="h-plist"></ul>
-        <button id="h-resetscore" class="small-btn">점수 초기화</button>
+      <aside id="h-side">
+        <div class="card">
+          <div class="side-head"><h3>용의자 명단</h3><span id="h-count" class="muted small"></span></div>
+          <ul class="plist" id="h-plist"></ul>
+          <button id="h-resetscore" class="small-btn">점수 초기화</button>
+        </div>
+        <div class="card">
+          <div class="chat-head"><h3>채팅</h3><button id="h-chattoggle" class="small-btn"></button></div>
+          <div class="chatlog" id="h-chatlog"></div>
+          <div class="chat-form"><input id="h-chatin" maxlength="100" autocomplete="off" placeholder="진행자 공지 보내기"><button id="h-chatsend" class="small-btn">전송</button></div>
+          <button id="h-chatclear" class="small-btn" style="margin-top:8px">채팅 지우기</button>
+        </div>
       </aside>
     </div>
     <div class="secretbar hidden" id="h-secretbar"></div>
@@ -545,6 +627,12 @@ function buildHostSkeleton(){
   on('h-modalclose', () => byId('h-modal').classList.add('hidden'));
   byId('h-modal').onclick = e => { if (e.target.id === 'h-modal') byId('h-modal').classList.add('hidden'); };
   on('h-resetscore', () => { if (confirm('모든 참가자의 점수를 0으로 만들까요?')){ H.players.forEach(p => p.score = 0); broadcast(); } });
+  on('h-chattoggle', () => hostSetChat(!H.chatOn));
+  on('h-chatclear', hostClearChat);
+  const hostSay = () => { const i = byId('h-chatin'), v = i.value.replace(/\s+/g, ' ').trim().slice(0, 100); if (!v) return; i.value = ''; hostChatPush('host', '진행자', v); };
+  on('h-chatsend', hostSay);
+  byId('h-chatin').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) hostSay(); };
+  renderHostChat();
   byId('h-plist').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) hostKick(b.dataset.kick); };
   setInterval(hostTick, 250);
 }
@@ -591,7 +679,7 @@ function hostMainHtml(){
     </section>
     <button class="btn-primary wide" id="h-start" style="padding:16px;font-size:18px">게임 시작</button>
     <div class="muted small center" id="h-starthint" style="margin-top:8px"></div>
-    <div class="card small muted" style="margin-top:12px">진행 순서: 각자 제시어 확인 → 한 명씩 제시어 설명 → 자유 토론 → 투표 → (라이어 검거 시) 라이어가 제시어 맞히기<br>점수: 시민 승리 시 라이어 외 전원 +1 · 라이어 승리 시 라이어 +3</div>`;
+    <div class="card small muted" style="margin-top:12px">진행 순서: 각자 제시어 확인 → 한 명씩 제시어 설명 → 자유 토론 → 투표 → (라이어 검거 시) 라이어가 제시어 맞히기<br>점수: 라이어 생존 +3 · 라이어가 검거 후 제시어 맞힘 +3 · 라이어를 정확히 지목한 사람 +1 · 시민 승리 시 라이어 제외 전원 +1</div>`;
   }
   if (ph === 'speaking') return `<section class="card center">${ri}
       <div class="label">증언 중</div>
@@ -656,9 +744,9 @@ function bindHostMain(){
     hostCloseVote();
   });
   on('h-revote', () => hostStartVote(H.tie));
-  on('h-tieliar', () => hostFinish('liar', '동점으로 라이어를 지목하지 못했어요.'));
-  on('h-correct', () => hostFinish('liar', `라이어가 제시어 '${H.word}'를 맞혔어요!`));
-  on('h-wrong', () => hostFinish('citizen', '라이어 검거 성공! 제시어도 맞히지 못했어요.'));
+  on('h-tieliar', () => hostFinish('liar', '동점으로 라이어를 지목하지 못했어요.', 'escape'));
+  on('h-correct', () => hostFinish('liar', `라이어가 제시어 '${H.word}'를 맞혔어요!`, 'guess'));
+  on('h-wrong', () => hostFinish('citizen', '라이어 검거 성공! 제시어도 맞히지 못했어요.', 'caught'));
   on('h-again', () => hostStartRound(true));
   on('h-newgame', () => {
     if (!confirm('점수를 모두 0으로 초기화하고 새 게임 설정 화면으로 갈까요?\n(점수를 이어가려면 취소하고 "다시하기"를 누르세요)')) return;
@@ -703,6 +791,9 @@ function renderHost(){
     + `<span class="sb-word"><span class="sb-k">제시어</span><b>${esc(H.word)}</b></span>`
     + (H.liarWord ? `<span><span class="sb-k">라이어 단어</span><b>${esc(H.liarWord)}</b></span>` : '');
 
+  const ct = byId('h-chattoggle');
+  ct.textContent = H.chatOn ? '💬 켜짐 · 끄기' : '🔇 꺼짐 · 켜기';
+  ct.className = 'small-btn ' + (H.chatOn ? 'btn-on' : 'btn-off');
   // 참가자 목록
   byId('h-count').textContent = `${onlineCount} 접속 / ${H.players.length}명 (최대 ${MAX_PLAYERS})`;
   byId('h-plist').innerHTML = H.players.length ? H.players.map(p => {
@@ -719,7 +810,7 @@ function renderHost(){
 const P = {
   peer: null, conn: null, code: '', name: '', id: null, joined: false, kicked: false, retries: 0, welcomeTimer: null,
   state: null, roleMsg: null, revealed: false, myVote: null, voteSeq: -1, guessSent: null, timerEnd: null,
-  built: false, roleKey: '', mainKey: '', ticker: null
+  built: false, roleKey: '', mainKey: '', ticker: null, chat: [], lastChat: 0
 };
 function getToken(){
   let t = store.get('liar_token');
@@ -797,6 +888,12 @@ function onPlayerData(d){
     store.del('liar_room');
     app.innerHTML = `<div class="home"><div class="logo">🚪</div><div class="card center"><div>진행자가 방에서 내보냈어요.</div><button class="wide" style="margin-top:12px" id="k-home">처음으로</button></div></div>`;
     on('k-home', () => renderHome(''));
+  } else if (d.t === 'chat'){
+    P.chat.push(d); if (P.chat.length > 100) P.chat.shift(); fillChatLog(byId('p-chatlog'), P.chat, P.id);
+  } else if (d.t === 'chatlog'){
+    P.chat = Array.isArray(d.list) ? d.list.slice(-100) : []; fillChatLog(byId('p-chatlog'), P.chat, P.id);
+  } else if (d.t === 'chatclear'){
+    P.chat = []; fillChatLog(byId('p-chatlog'), P.chat, P.id);
   } else if (d.t === 'role'){
     P.roleMsg = d; P.revealed = false; renderPlayer();
   } else if (d.t === 'state'){
@@ -816,6 +913,11 @@ function buildPlayerSkeleton(){
     <div class="conn-warn hidden" id="p-connwarn"></div>
     <div id="p-role"></div>
     <div id="p-main"></div>
+    <div class="card hidden" id="p-chat">
+      <h3>채팅</h3>
+      <div class="chatlog" id="p-chatlog"></div>
+      <div class="chat-form"><input id="p-chatin" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="메시지 입력"><button id="p-chatsend" class="small-btn">전송</button></div>
+    </div>
     <details class="card"><summary>용의자 명단 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
       <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
   </div>`;
@@ -825,6 +927,14 @@ function buildPlayerSkeleton(){
     try { P.peer && P.peer.destroy(); } catch(e){}
     store.del('liar_room'); renderHome('');
   });
+  const say = () => {
+    const i = byId('p-chatin'), v = i.value.replace(/\s+/g, ' ').trim().slice(0, 100); if (!v) return;
+    if (Date.now() - P.lastChat < 700) return toast('너무 빨라요. 잠시 후 보내 주세요');
+    P.lastChat = Date.now(); psend({ t: 'chat', text: v }); i.value = '';
+  };
+  on('p-chatsend', say);
+  byId('p-chatin').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) say(); };
+  fillChatLog(byId('p-chatlog'), P.chat, P.id);
   if (!P.ticker) P.ticker = setInterval(playerTick, 250);
   renderPlayer();
 }
@@ -920,6 +1030,7 @@ function renderPlayer(){
   const mk = [s.phase, s.round, s.voteSeq, gk, inRound ? 'i' : 's', s.phase === 'vote' ? s.candidates.join(',') : ''].join('|');
   if (mk !== P.mainKey){ P.mainKey = mk; byId('p-main').innerHTML = playerMainHtml(s, me, inRound); bindPlayerMain(s); }
   updatePlayerMain(s);
+  byId('p-chat').classList.toggle('hidden', !s.chatOn);
   byId('p-count').textContent = s.players.length;
   byId('p-list').innerHTML = s.players.map(p => `<li class="${p.id === P.id ? 'me' : ''} ${p.online ? '' : 'off'}">${esc(p.name)} · ${p.score}점</li>`).join('');
 }
