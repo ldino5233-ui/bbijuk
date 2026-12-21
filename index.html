@@ -27,16 +27,17 @@ body{min-height:100vh;min-height:100dvh;color:var(--chalk);font-family:var(--bod
     radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.45) 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='1.2' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   border:14px solid var(--rail);border-image:linear-gradient(180deg,#6b4429,#4a2e1b) 1}
-main{max-width:980px;margin:0 auto;padding:7vh 22px 48px}
+main{max-width:1180px;margin:0 auto;padding:7vh 22px 48px}
 header{max-width:620px}
 h1{font-family:"Black Han Sans",var(--body);font-weight:400;font-size:clamp(44px,8vw,76px);line-height:1.02;margin:0 0 14px;letter-spacing:-.5px;text-shadow:0 3px 0 rgba(0,0,0,.25)}
 .lead{font-size:17px;color:var(--chalk-dim);margin:0 0 44px;max-width:44ch}
 /* 게임 상자 */
-.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:34px 30px;align-items:start}
+.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:34px 30px;align-items:start}
 .box{position:relative;display:flex;flex-direction:column;min-height:360px;text-decoration:none;border-radius:6px;padding:26px 24px 22px;overflow:hidden;
   box-shadow:0 10px 0 -2px rgba(0,0,0,.35),0 26px 40px rgba(0,0,0,.45);transition:transform .2s ease,box-shadow .2s ease}
 .box:nth-child(1){transform:rotate(-1.6deg)}
 .box:nth-child(2){transform:rotate(1.2deg) translateY(18px)}
+.box:nth-child(3){transform:rotate(-.8deg) translateY(6px)}
 .box:hover,.box:focus-visible{transform:rotate(0) translateY(-6px);box-shadow:0 14px 0 -2px rgba(0,0,0,.35),0 34px 50px rgba(0,0,0,.5)}
 .box:focus-visible{outline:3px solid var(--chalk);outline-offset:4px}
 .box h2{margin:0 0 8px;line-height:1.05}
@@ -69,6 +70,21 @@ h1{font-family:"Black Han Sans",var(--body);font-weight:400;font-size:clamp(44px
 .mafia .facts{position:relative}
 .mafia .facts li{background:rgba(236,227,200,.1);color:#d9d3c0}
 .mafia .open{position:relative;background:var(--maf-red);color:#fff4ea}
+/* 알까기 상자: 바둑판 */
+.alk{background:#d49c55;color:#2b1a0c;
+  background-image:linear-gradient(rgba(70,35,10,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(70,35,10,.28) 1px,transparent 1px),linear-gradient(135deg,#e2b06a,#c58a44);
+  background-size:26px 26px,26px 26px,100% 100%;background-position:12px 12px,12px 12px,0 0}
+.alk .stones{position:relative;height:70px;margin-bottom:12px}
+.alk .st{position:absolute;border-radius:50%;box-shadow:inset -5px -7px 0 rgba(0,0,0,.25),inset 4px 4px 0 rgba(255,255,255,.3),0 4px 6px rgba(0,0,0,.35)}
+.alk .st.a{width:46px;height:46px;left:0;top:18px;background:#e8453c}
+.alk .st.b{width:38px;height:38px;left:118px;top:0;background:#2f7de1}
+.alk .st.c{width:30px;height:30px;left:178px;top:34px;background:#f2c12e}
+.alk .shot{position:absolute;left:44px;top:22px;width:76px;height:22px;transform:rotate(-14deg)}
+.alk h2{position:relative;font-family:"Black Han Sans",var(--body);font-weight:400;font-size:46px;color:#2b1a0c;text-shadow:0 2px 0 rgba(255,235,200,.5)}
+.alk p{position:relative;color:#4a2e14;font-weight:500}
+.alk .facts{position:relative}
+.alk .facts li{background:rgba(43,26,12,.14);color:#3a2410}
+.alk .open{position:relative;background:#2b1a0c;color:#f2c88a}
 /* 시작 방법 */
 .how{margin-top:84px;display:grid;grid-template-columns:repeat(3,1fr);gap:26px;padding-top:26px;border-top:2px dashed rgba(243,238,226,.25)}
 .how h3{grid-column:1/-1;margin:0;font-family:"Black Han Sans",var(--body);font-weight:400;font-size:26px}
@@ -89,7 +105,7 @@ footer{margin-top:40px;font-size:12px;color:rgba(243,238,226,.45)}
 <main>
   <header>
     <h1>오늘 밤,<br>누가 거짓말을 할까</h1>
-    <p class="lead">진행자는 PC 한 대, 참가자는 각자 휴대폰으로. 설치 없이 QR만 찍으면 최대 20명까지 함께할 수 있어요.</p>
+    <p class="lead">진행자는 PC 한 대, 참가자는 각자 휴대폰으로. 설치 없이 QR만 찍으면 게임에 따라 최대 12~20명까지 함께할 수 있어요.</p>
   </header>
 
   <section class="shelf" aria-label="게임 선택">
@@ -115,6 +131,18 @@ footer{margin-top:40px;font-size:12px;color:rgba(243,238,226,.45)}
       </ul>
       <ul class="facts"><li>4~20명</li><li>한 판 15~30분</li><li>밤 비밀 채팅</li></ul>
       <span class="open">마피아 게임 열기</span>
+    </a>
+
+    <a class="box alk" href="alkkagi.html">
+      <div class="stones" aria-hidden="true">
+        <span class="st a"></span>
+        <svg class="shot" viewBox="0 0 76 22" fill="none"><path d="M2 11h62" stroke="#2b1a0c" stroke-width="2.5" stroke-dasharray="4 5" stroke-linecap="round"/><path d="M60 4l12 7-12 7" stroke="#2b1a0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="st b"></span><span class="st c"></span>
+      </div>
+      <h2>알까기</h2>
+      <p>휴대폰에서 내 돌을 당겼다 놓아 상대 돌을 판 밖으로 날려요. 탈락하면 뽑기로 범퍼·먹구름을 깔아 판을 뒤흔들어요.</p>
+      <ul class="facts"><li>2~12명</li><li>개인전 · 팀전</li><li>탈락자 뽑기</li></ul>
+      <span class="open">알까기 열기</span>
     </a>
   </section>
 
