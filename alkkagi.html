@@ -146,8 +146,8 @@ input:focus,select:focus{outline:none;border-color:var(--hl)}
 .pboard canvas{display:block;touch-action:none;border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.45);user-select:none;-webkit-user-select:none}
 .mycolor{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
 .itemcard{display:flex;gap:14px;align-items:center;text-align:left}
-.itemcard .em{font-size:52px;line-height:1;flex:none}
-.itemcard .nm{font-family:var(--display);font-size:28px;line-height:1.1}
+.itemcard .em{font-size:40px;line-height:1;flex:none}
+.itemcard .nm{font-family:var(--display);font-size:24px;line-height:1.1}
 .drawbtn{font-family:var(--display);font-weight:400;font-size:26px;padding:16px;letter-spacing:1px}
 .rolling .em{animation:roll .12s linear infinite}
 @keyframes roll{50%{transform:translateY(-6px) rotate(10deg)}}
@@ -328,7 +328,7 @@ const PREFIX = 'alkkagi-kr-v1-';
 const MAX_PLAYERS = 12, MIN_PLAYERS = 2;
 const W = 1000;          // 판 크기 (월드 좌표)
 const R0 = 30;           // 기본 돌 반지름
-const MAXV = 1750;       // 최대 발사 속도
+const MAXV = 1350;       // 최대 발사 속도 (낮을수록 멀리 있는 돌 맞히기 어려움)
 const DECEL = 900;       // 마찰 감속
 const DT = 1 / 240;      // 물리 계산 간격
 const MAXDRAG = 300;     // 이만큼 당기면 최대 세기
@@ -670,11 +670,11 @@ function startHost(){
 }
 function hsend(p, msg){ if (p.conn && p.conn.open){ try { p.conn.send(msg); } catch(e){} } }
 function pubPlayers(){
-  return H.players.map(p => ({ id: p.id, name: p.name, online: p.online, bot: !!p.bot, ci: p.ci, team: p.team, dead: !!p.dead, spect: !!p.spect, score: p.score, n: stonesOf(p.id).length }));
+  return H.players.map(p => ({ id: p.id, name: p.name, online: p.online, ci: p.ci, team: p.team, dead: !!p.dead, spect: !!p.spect, score: p.score, n: stonesOf(p.id).length }));
 }
 function pubFx(){ return H.fx.map(f => ({ id: f.id, k: f.k, x: f.x, y: f.y, rad: f.rad, ax: f.ax, ay: f.ay, bx: f.bx, by: f.by, until: f.until, by_: f.by_ })); }
 function stateFor(p, base){
-  const me = p ? { held: p.held || null, canDraw: canDraw(p) } : null;
+  const me = p ? { held: p.held || null, queued: !!p.queued, canDraw: canDraw(p) } : null;
   return Object.assign({}, base, { me });
 }
 function baseState(){
@@ -714,7 +714,7 @@ function hostJoin(conn, d){
   if (!name) return reject('닉네임을 입력하세요.');
   let p = token ? H.players.find(x => x.token === token) : null;
   const same = H.players.find(x => x.name.toLowerCase() === name.toLowerCase());
-  if (!p && same && !same.online && !same.bot){ p = same; p.token = token; }
+  if (!p && same && !same.online){ p = same; p.token = token; }
   if (p){
     if (same && same !== p) return reject('이미 사용 중인 닉네임이에요.');
     if (p.conn && p.conn !== conn){ const old = p.conn; p.conn = null; try { old.close(); } catch(e){} }
@@ -736,28 +736,20 @@ function onHostClose(conn){
 }
 function hostKick(id){
   const p = hp(id); if (!p) return;
-  if (!p.bot && !confirm(`${p.name}님을 내보낼까요?`)) return;
+  if (!confirm(`${p.name}님을 내보낼까요?`)) return;
   hsend(p, { t: 'kicked' });
   const c = p.conn; p.conn = null;
   setTimeout(() => { try { c && c.close(); } catch(e){} }, 300);
   H.players = H.players.filter(x => x !== p);
   broadcast();
 }
-const BOT_NAMES = ['봇돌이','딱밤','쇠구슬','돌쇠','튕김이','알밤','콩알','바둑이','왕구슬','짱돌','동글','팽이'];
-function hostAddBot(){
-  if (H.players.length >= MAX_PLAYERS) return toast(`최대 ${MAX_PLAYERS}명까지예요`);
-  const name = BOT_NAMES.find(n => !H.players.some(p => p.name === n)) || ('봇' + H.nextId);
-  H.players.push({ id: 'p' + (H.nextId++), name, token: '', conn: null, online: true, bot: true, score: 0, ci: freeColor(), team: smallestTeam(), spect: H.phase !== 'lobby', dead: false, held: null, drawnRound: 0 });
-  broadcast();
-}
-function hostRemoveBots(){ H.players = H.players.filter(p => !p.bot); broadcast(); }
 function shuffleTeams(){
   const ps = shuffle(H.players); ps.forEach((p, i) => p.team = i % H.cfg.teams); broadcast();
 }
 
 /* ----- 게임 시작 / 배치 ----- */
 function canStart(){
-  const gp = H.players.filter(p => p.online || p.bot);
+  const gp = H.players.filter(p => p.online);
   if (gp.length < MIN_PLAYERS) return `최소 ${MIN_PLAYERS}명이 필요해요`;
   if (H.cfg.mode === 'team'){
     const ts = new Set(gp.map(p => p.team));
@@ -769,7 +761,7 @@ function hostStart(){
   const why = canStart(); if (why) return toast(why);
   SND.unlock();
   // 접속이 끊긴 사람은 이번 판 관전
-  H.players.forEach(p => { p.spect = !(p.online || p.bot); p.dead = false; p.held = null; p.drawnRound = 0; if (H.cfg.mode === 'team' && p.team >= H.cfg.teams) p.team = smallestTeam(); });
+  H.players.forEach(p => { p.spect = !(p.online); p.dead = false; p.held = null; p.queued = null; p.drawnRound = 0; if (H.cfg.mode === 'team' && p.team >= H.cfg.teams) p.team = smallestTeam(); });
   const gp = gamePlayers();
   // 자리 배치: 개인전은 무작위, 팀전은 같은 팀끼리 붙어 앉기
   let seat;
@@ -818,7 +810,6 @@ function newRound(){
   if (H.round > 1){ hlog(`— ${H.round}라운드 —`); if (before !== H.fx.length) hlog('시간이 지나 일부 아이템 효과가 사라졌어요'); }
   H.order = buildOrder(); H.turnIdx = -1;
   if (!H.order.length){ checkEnd(); return; }
-  botsDrawSoon();
   nextTurn();
 }
 const canPlay = id => { const p = hp(id); return p && !p.dead && stonesOf(id).length > 0; };
@@ -833,10 +824,11 @@ function beginTurn(pid){
   const p = hp(pid);
   H.timerTotal = H.cfg.time ? H.cfg.time * 1000 : 0;
   H.timerEnd = H.cfg.time ? Date.now() + H.timerTotal : null;
-  if (p && !p.online && !p.bot){ H.timerTotal = 4000; H.timerEnd = Date.now() + 4000; }   // 접속 끊긴 사람은 4초 뒤 자동으로 넘김
+  if (p && !p.online){ H.timerTotal = 4000; H.timerEnd = Date.now() + 4000; }   // 접속 끊긴 사람은 4초 뒤 자동으로 넘김
   SND.sfx('turn');
+  // 돌이 움직이는 동안 예약된 아이템 설치
+  H.players.filter(x => x.queued && x.held && x.dead).forEach(x => { const d = x.queued; x.queued = null; hostUse(x, d); });
   broadcast();
-  if (p && p.bot) botShootSoon(p);
 }
 function hostSkip(reason){
   if (H.phase !== 'aim') return;
@@ -953,7 +945,6 @@ function finishSim(){
   if (outs.length){
     banner(outs.map(p => p.name).join(', ') + ' 탈락!', H.cfg.items ? '탈락자는 휴대폰에서 뽑기를 할 수 있어요' : '', '#ff6a55');
     SND.sfx('out');
-    botsDrawSoon();
   }
   if (checkEnd()) return;
   if (H.resumeTurn && canPlay(H.turn)){ H.resumeTurn = false; beginTurn(H.turn); return; }
@@ -1021,7 +1012,12 @@ function addFx(f){
 function hostUse(p, d){
   const fail = msg => hsend(p, { t: 'err', msg });
   if (!p.held || !p.dead) return;
-  if (H.phase !== 'aim') return fail('돌이 멈춘 뒤에 쓸 수 있어요');
+  if (H.phase === 'move' && p.held.k !== 'quake'){
+    // 돌이 움직이는 중이면 예약해 두었다가 멈추는 즉시 설치
+    p.queued = d; hsend(p, { t: 'err', msg: '예약했어요! 돌이 멈추면 바로 설치돼요' }); broadcast(); return;
+  }
+  if (H.phase !== 'aim') return fail(p.held.k === 'quake' ? '지진은 돌이 멈춘 뒤에 쓸 수 있어요' : '지금은 쓸 수 없어요');
+  p.queued = null;
   const k = p.held.k, def = ITEMS[k], until = H.round + def.dur + 1;
   const x = clamp(+d.x || 0, 0, W), y = clamp(+d.y || 0, 0, W);
   let msg = '';
@@ -1062,46 +1058,6 @@ function hostUse(p, d){
   broadcast();
 }
 
-/* ----- 테스트용 봇 ----- */
-function botShootSoon(p){
-  const seq = H.turnSeq;
-  setTimeout(() => {
-    if (H.phase !== 'aim' || H.turn !== p.id || H.turnSeq !== seq) return;
-    const mine = stonesOf(p.id); if (!mine.length) return;
-    const foes = H.stones.filter(s => s.fall == null && !s.gone && s.o !== p.id && !(H.cfg.mode === 'team' && hp(s.o) && hp(s.o).team === p.team));
-    let best = null;
-    mine.forEach(m => foes.forEach(f => { const d = Math.hypot(f.x - m.x, f.y - m.y); if (!best || d < best.d) best = { m, f, d }; }));
-    let sid, ang, pow;
-    if (best){ sid = best.m.id; ang = Math.atan2(best.f.y - best.m.y, best.f.x - best.m.x) + (Math.random() - 0.5) * 0.16; pow = clamp(best.d / 900 + 0.45 + Math.random() * 0.25, 0.35, 1); }
-    else { sid = mine[0].id; ang = Math.random() * 6.28; pow = 0.3; }
-    // 조준하는 모습을 잠깐 보여주고 발사
-    H.aim = { pid: p.id, sid, ang, pow, t: performance.now() };
-    setTimeout(() => { if (H.phase === 'aim' && H.turn === p.id && H.turnSeq === seq) hostShot(p, { sid, ang, pow }); }, 700);
-  }, 900 + Math.random() * 1200);
-}
-function botsDrawSoon(){
-  if (!H.cfg.items) return;
-  H.players.filter(p => p.bot && inGame(p) && p.dead).forEach(p => {
-    const tryIt = (n) => setTimeout(() => {
-      if (H.phase === 'end' || H.phase === 'lobby' || !p.dead) return;
-      if (H.phase !== 'aim'){ if (n < 20) tryIt(n + 1); return; }
-      if (canDraw(p)) hostDraw(p);
-      if (!p.held) return;
-      const k = p.held.k, live = H.stones.filter(s => s.fall == null && !s.gone);
-      const d = { x: 150 + Math.random() * 700, y: 150 + Math.random() * 700, ang: Math.random() * 6.28 };
-      if (k === 'grow' || k === 'shrink'){
-        const ally = H.cfg.mode === 'team' ? live.filter(s => hp(s.o) && hp(s.o).team === p.team) : [];
-        const foe = live.filter(s => !ally.includes(s));
-        const s = k === 'grow' ? pick(ally.length ? ally : live) : pick(foe.length ? foe : live); if (!s) { p.held = null; return; }
-        d.sid = s.id;
-      }
-      if (k === 'rail'){ const e = Math.floor(Math.random() * 4); if (e < 2){ d.x = e ? W : 0; } else d.y = e === 2 ? 0 : W; }
-      setTimeout(() => { if (p.held && H.phase === 'aim') hostUse(p, d); else if (p.held && n < 20) tryIt(n + 1); }, 900);
-    }, 1200 + Math.random() * 2500);
-    tryIt(0);
-  });
-}
-
 /* ----- 진행자 화면 ----- */
 const A = { key: null, sec: null, tEnd: null, count: null, buzz: false };
 function sndUI(){
@@ -1120,7 +1076,7 @@ function bindSnd(){
 }
 function hostAudio(){
   SND.bgm(H.phase === 'lobby' ? 'bounce' : H.phase === 'end' ? null : 'focus');
-  const n = H.players.filter(p => p.online && !p.bot).length; if (A.count != null && n > A.count) SND.sfx('join'); A.count = n;
+  const n = H.players.filter(p => p.online).length; if (A.count != null && n > A.count) SND.sfx('join'); A.count = n;
 }
 function timerSound(end){
   if (end !== A.tEnd){ A.tEnd = end; A.sec = null; A.buzz = false; }
@@ -1188,10 +1144,7 @@ function hostMainHtml(){
           <div class="side-head"><h3>참가자</h3><span id="h-count" class="muted small"></span></div>
           ${c.mode === 'team' ? '<div class="muted small" style="margin-bottom:6px">색 동그라미를 눌러 팀을 바꿀 수 있어요 (참가자도 휴대폰에서 고를 수 있어요)</div>' : ''}
           <ul class="plist" id="h-plist"></ul>
-          <div class="row" style="margin-top:0">
-            ${c.mode === 'team' ? '<button class="small-btn" id="h-shuffle">팀 섞기</button>' : ''}
-            <button class="small-btn" id="h-bot">🤖 봇 추가</button><button class="small-btn" id="h-nobot">봇 빼기</button>
-          </div>
+          ${c.mode === 'team' ? '<div class="row" style="margin-top:0"><button class="small-btn" id="h-shuffle">팀 섞기</button></div>' : ''}
         </div>
         <button class="btn-primary wide" id="h-start" style="font-size:18px;padding:15px">게임 시작</button>
         <div class="muted small center" id="h-starthint" style="margin-top:6px"></div>
@@ -1226,7 +1179,7 @@ function bindHostMain(){
     seg('s-time', v => H.cfg.time = +v);
     seg('s-items', v => H.cfg.items = v === '1');
     on('h-start', hostStart);
-    on('h-bot', hostAddBot); on('h-nobot', hostRemoveBots); on('h-shuffle', shuffleTeams);
+    on('h-shuffle', shuffleTeams);
     byId('h-plist').onclick = e => {
       const k = e.target.closest('[data-kick]'); if (k) return hostKick(k.dataset.kick);
       const t = e.target.closest('[data-team]'); if (t){ const p = hp(t.dataset.pid); if (p){ p.team = +t.dataset.team; broadcast(); } }
@@ -1240,7 +1193,7 @@ function bindHostMain(){
 function hostLobby(){
   clearInterval(H.simTimer); H.simTimer = null; H.sim = null;
   Object.assign(H, { phase: 'lobby', round: 0, order: [], turn: null, timerEnd: null, stones: [], fx: [], winners: [], winTeam: null, aim: null, banner: null });
-  H.players.forEach(p => { p.spect = false; p.dead = false; p.held = null; });
+  H.players.forEach(p => { p.spect = false; p.dead = false; p.held = null; p.queued = null; });
   broadcast();
 }
 function hostRematch(){ hostLobby(); hostStart(); }
@@ -1278,7 +1231,7 @@ function hostFrame(){
 function hostTick(){
   if (H.phase === 'aim' && H.timerEnd && Date.now() > H.timerEnd){
     const p = hp(H.turn);
-    hostSkip(p && !p.online && !p.bot ? '접속이 끊겨 건너뛰었어요' : '시간 초과!');
+    hostSkip(p && !p.online ? '접속이 끊겨 건너뛰었어요' : '시간 초과!');
     return;
   }
   timerSound(H.phase === 'aim' && hp(H.turn) && hp(H.turn).online ? H.timerEnd : null);
@@ -1301,11 +1254,11 @@ function renderHost(){
   if (H.phase === 'lobby'){
     const why = canStart(), b = byId('h-start');
     b.disabled = !!why;
-    byId('h-starthint').textContent = why || `${H.players.filter(p => p.online || p.bot).length}명으로 시작합니다`;
+    byId('h-starthint').textContent = why || `${H.players.filter(p => p.online).length}명으로 시작합니다`;
     byId('h-count').textContent = `${H.players.filter(p => p.online).length} 접속 / ${H.players.length}명 (최대 ${MAX_PLAYERS})`;
     byId('h-plist').innerHTML = H.players.length ? H.players.map(p => `<li class="${p.online ? '' : 'off'}">
       <span class="dot ${p.online ? 'on' : ''}"></span><span class="sw" style="background:${pColor(p, mode)}"></span>
-      <span class="pname">${p.bot ? '🤖 ' : ''}${esc(p.name)}</span>
+      <span class="pname">${esc(p.name)}</span>
       ${mode === 'team' ? `<span class="tpick">${TEAMS.slice(0, H.cfg.teams).map((t, i) => `<button data-pid="${p.id}" data-team="${i}" class="${p.team === i ? 'sel' : ''}" style="background:${t.c}" title="${t.n}"></button>`).join('')}</span>` : ''}
       <span class="score" title="우승 횟수">${p.score}</span><button class="x" data-kick="${p.id}" title="내보내기">✕</button></li>`).join('')
       : '<li class="muted small">아직 아무도 없어요. QR이나 링크를 공유하세요!</li>';
@@ -1329,7 +1282,7 @@ function renderHost(){
         ? `<div class="label">${H.round}라운드</div><div class="who">돌이 움직이는 중…</div>`
         : `<div class="label">${H.round}라운드 · 지금 차례 ${mode === 'team' && p ? '· ' + TEAMS[p.team].n : ''}</div>
            <div class="who"><span class="sw" style="background:${pColor(p, mode)}"></span>${esc(p ? p.name : '')}</div>
-           <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:6px"><span class="muted small">${p && !p.online && !p.bot ? '접속 끊김 — 곧 넘어가요' : '휴대폰에서 조준하는 중'}</span><span class="timer" id="h-timer"></span></div>
+           <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:6px"><span class="muted small">${p && !p.online ? '접속 끊김 — 곧 넘어가요' : '휴대폰에서 조준하는 중'}</span><span class="timer" id="h-timer"></span></div>
            <div class="tbar" id="h-tbar"><i></i></div>`;
     }
     updateTimerUI();
@@ -1339,7 +1292,7 @@ function renderHost(){
   byId('h-plist').innerHTML = list.map(p => {
     const n = stonesOf(p.id).length;
     const st = p.dead ? (p.held ? `<span class="badge">${ITEMS[p.held.k].em} 들고 있음</span>` : '<span class="badge dead">탈락</span>') : `<span class="pips" style="color:${pColor(p, mode)}">${pipsHtml(n, H.cfg.stones)}</span>`;
-    return `<li class="${p.dead ? 'dead' : ''} ${p.online || p.bot ? '' : 'off'} ${p.id === H.turn && H.phase === 'aim' ? 'cur' : ''}"><span class="dot ${p.online || p.bot ? 'on' : ''}"></span><span class="sw" style="background:${pColor(p, mode)}"></span><span class="pname">${p.bot ? '🤖 ' : ''}${esc(p.name)}</span>${st}<span class="score" title="우승 횟수">${p.score}</span></li>`;
+    return `<li class="${p.dead ? 'dead' : ''} ${p.online ? '' : 'off'} ${p.id === H.turn && H.phase === 'aim' ? 'cur' : ''}"><span class="dot ${p.online ? 'on' : ''}"></span><span class="sw" style="background:${pColor(p, mode)}"></span><span class="pname">${esc(p.name)}</span>${st}<span class="score" title="우승 횟수">${p.score}</span></li>`;
   }).join('');
   byId('h-fx').innerHTML = H.fx.map(f => `<span>${ITEMS[f.k].em} ${ITEMS[f.k].name} · ${f.until - H.round <= 1 ? '이번 라운드까지' : (f.until - H.round - 1) + '라운드 더'}</span>`).join('');
   byId('h-log').innerHTML = H.log.slice().reverse().map(l => `<li class="${l.cls}">${esc(l.txt)}</li>`).join('');
@@ -1476,9 +1429,9 @@ function buildPlayerSkeleton(){
     </header>
     <div class="conn-warn hidden" id="p-connwarn"></div>
     <div class="pstatus" id="p-status"></div>
+    <div id="p-panel"></div>
     <div class="pboard" id="p-wrap"><canvas id="p-cv"></canvas></div>
     <div class="tbar hidden" id="p-tbar" style="margin-bottom:10px"><i></i></div>
-    <div id="p-panel"></div>
     <details class="card"><summary>참가자 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
       <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
   </div>`;
@@ -1592,7 +1545,7 @@ function renderPlayer(){
   if (s.phase === 'lobby'){ html = '대기 중 — 진행자가 곧 시작해요'; }
   else if (s.phase === 'end'){ const win = s.winners.includes(P.id); html = win ? '🏆 승리!' : '경기 종료'; cls = win ? 'me' : ''; }
   else if (!me || me.spect){ html = '관전 중<small>다음 판부터 참여해요</small>'; }
-  else if (me.dead){ cls = 'dead'; html = s.me && s.me.held ? `${ITEMS[s.me.held.k].em} ${ITEMS[s.me.held.k].name} 놓을 곳을 판에서 고르세요` : '탈락했어요' + (s.cfg.items ? '<small>라운드마다 뽑기로 판을 뒤흔들 수 있어요</small>' : ''); }
+  else if (me.dead){ cls = 'dead'; html = s.me && s.me.held ? (s.me.queued ? `${ITEMS[s.me.held.k].em} ${ITEMS[s.me.held.k].name} 예약됨` : `${ITEMS[s.me.held.k].em} ${ITEMS[s.me.held.k].name} — 위 카드 설명대로 판을 탭하세요`) : '탈락했어요' + (s.cfg.items ? '<small>라운드마다 뽑기로 판을 뒤흔들 수 있어요</small>' : ''); }
   else if (s.moving){ html = '돌이 움직이는 중…'; }
   else if (s.turn === P.id){ cls = 'me'; html = '🎯 내 차례!<small>내 돌을 뒤로 당겼다가 놓으세요</small>'; }
   else if (turnP){ html = `${esc(turnP.name)}님 차례${mode === 'team' && me && turnP.team === me.team ? ' (우리 팀)' : ''}`; }
@@ -1600,11 +1553,11 @@ function renderPlayer(){
   byId('p-wrap').classList.toggle('hidden', s.phase === 'lobby');
   // 아래 패널
   const held = s.me && s.me.held;
-  const pk = [s.phase, me && me.dead ? 'd' : 'a', held ? held.k : '', s.me && s.me.canDraw ? 'c' : '', P.rolling ? 'r' : '', mode, s.cfg.teams, me ? me.team : '', s.phase === 'end' ? s.winners.join(',') : ''].join('|');
+  const pk = [s.phase, me && me.dead ? 'd' : 'a', held ? held.k : '', s.me && s.me.canDraw ? 'c' : '', s.me && s.me.queued ? 'q' : '', P.rolling ? 'r' : '', mode, s.cfg.teams, me ? me.team : '', s.phase === 'end' ? s.winners.join(',') : ''].join('|');
   if (pk !== P.panelKey){ P.panelKey = pk; byId('p-panel').innerHTML = playerPanelHtml(s, me); bindPlayerPanel(s); }
   updatePanelButtons();
   byId('p-count').textContent = s.players.length;
-  byId('p-list').innerHTML = s.players.map(p => `<li class="${p.id === P.id ? 'me' : ''} ${p.online || p.bot ? '' : 'off'} ${p.dead ? 'dead' : ''}"><span class="sw" style="background:${pColor(p, mode)}"></span>${esc(p.name)} · ${p.score}승</li>`).join('');
+  byId('p-list').innerHTML = s.players.map(p => `<li class="${p.id === P.id ? 'me' : ''} ${p.online ? '' : 'off'} ${p.dead ? 'dead' : ''}"><span class="sw" style="background:${pColor(p, mode)}"></span>${esc(p.name)} · ${p.score}승</li>`).join('');
 }
 function playerPanelHtml(s, me){
   const mode = s.cfg.mode;
@@ -1630,12 +1583,13 @@ function playerPanelHtml(s, me){
     return `<div class="card"><div class="itemcard rolling"><div class="em" id="p-rollem">🎁</div><div><div class="nm">두근두근…</div><div class="muted small">무엇이 나올까요?</div></div></div></div>`;
   }
   const held = s.me && s.me.held;
+  if (held && s.me.queued) return `<div class="card center"><div class="itemcard" style="justify-content:center"><div class="em">${ITEMS[held.k].em}</div><div><div class="nm">${ITEMS[held.k].name} 예약됨</div><div class="muted small">돌이 멈추면 바로 설치돼요</div></div></div></div>`;
   if (held){
     const it = ITEMS[held.k];
     const how = it.target === 'stone' ? '판에서 <b>돌 하나를 탭</b>해 고르세요' : it.target === 'dir' ? '판을 탭해서 <b>바람 방향</b>을 정하세요 (가운데 → 탭한 곳)' : it.target === 'edge' ? '<b>막고 싶은 가장자리 근처</b>를 탭하세요' : '판에서 <b>놓을 곳을 탭</b>하세요 (끌어서 옮길 수 있어요)';
     return `<div class="card">
       <div class="itemcard"><div class="em">${it.em}</div><div><div class="nm">${it.name}</div><div class="muted small">${esc(it.desc)}${it.dur ? ` · ${it.dur}라운드 유지` : ''}</div></div></div>
-      <div class="small" style="margin:12px 0 8px">${how}</div>
+      <div class="small" style="margin:10px 0 8px">👇 ${how}</div>
       <button class="btn-primary wide" id="p-use" disabled>여기에 사용하기</button>
       <div class="muted small center" id="p-usehint" style="margin-top:6px"></div>
     </div>`;
@@ -1659,9 +1613,11 @@ function bindPlayerPanel(s){
 }
 function updatePanelButtons(){
   const b = byId('p-use'), h = byId('p-usehint'), s = P.state; if (!b || !s) return;
-  const ok = !!P.ghost && s.phase === 'aim';
+  const quake = s.me && s.me.held && s.me.held.k === 'quake';
+  const ok = !!P.ghost && (s.phase === 'aim' || (s.phase === 'move' && !quake));
   b.disabled = !ok;
-  if (h) h.textContent = s.phase === 'move' ? '돌이 멈추면 쓸 수 있어요' : '';
+  b.textContent = s.phase === 'move' && !quake ? '여기에 예약하기' : '여기에 사용하기';
+  if (h) h.textContent = s.phase === 'move' ? (quake ? '지진은 돌이 멈춘 뒤에 쓸 수 있어요' : '돌이 움직이는 중 — 예약하면 멈추자마자 설치돼요') : (!P.ghost ? '먼저 아래 판을 탭하세요' : '');
 }
 
 /* ---------------- 시작 ---------------- */
