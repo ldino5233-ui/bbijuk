@@ -303,6 +303,7 @@ body[data-time=night]{background-image:radial-gradient(1px 1px at 12% 18%,#fff8 
   .player{grid-template-columns:310px minmax(0,1fr) 340px}
   .pc-r{grid-column:3;grid-row:3}
   .pc-m{grid-row:3}
+  .memo textarea{height:clamp(240px,calc(100vh - 250px),820px)}
   #p-chatlog{height:clamp(240px,calc(100vh - 430px),640px)}
 }
 </style>
@@ -1435,13 +1436,13 @@ function buildPlayerSkeleton(){
     </header>
     <div class="conn-warn hidden" id="p-connwarn"></div>
     <div class="pcol pc-l">
-    <div id="p-role"></div>
     <details class="card memo" open><summary>내 메모장</summary>
       <textarea id="p-memo" maxlength="3000" autocomplete="off" aria-label="내 메모장" placeholder="예: 2일째 — 민수가 의사라고 주장"></textarea>
       <div class="memo-foot"><span class="muted small">나만 볼 수 있어요 · 자동 저장</span><button class="small-btn" id="p-memoclear">지우기</button></div>
     </details>
     </div>
     <div class="pcol pc-m">
+    <div id="p-role"></div>
     <div id="p-main"></div>
     <div id="p-village"></div>
     <div id="p-log"></div>
