@@ -172,11 +172,17 @@ details summary{cursor:pointer;font-weight:700}
 .chat-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .chat-head h3{margin:0}
 .chatlog{height:220px;overflow-y:auto;background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:8px;font-size:14px;display:flex;flex-direction:column;gap:3px}
-.chatlog .cl{word-break:break-all;line-height:1.45}
-.chatlog .cl b{margin-right:5px}
-.chatlog .cl.me b{color:var(--hl)}
-.chatlog .cl.host{color:var(--hl)}
+/* 채팅: 닉네임은 사람마다 다른 색 + 굵게, 내용은 본문색 + 보통 굵기 */
+.chatlog .cl{flex:none;padding:3px 6px;border-radius:3px;font-weight:400;color:var(--text);word-break:break-word;overflow-wrap:anywhere;line-height:1.5}
+.chatlog .cl b{font-weight:800;color:hsl(var(--h,0) 85% var(--name-l,74%));margin-right:9px}
+.chatlog .cl.me{background:color-mix(in srgb,var(--text) 9%,transparent)}
+.chatlog .cl.host{font-weight:700;border-left:3px solid var(--host-c)}
+.chatlog .cl.host b{color:var(--host-c)}
 .chatlog .cl.sys{color:var(--muted);font-size:12px;text-align:center}
+/* 개인 메모장 */
+.memo summary{font-family:var(--display);font-weight:var(--dw);font-size:19px;line-height:1.2}
+.memo textarea{display:block;margin-top:10px;min-height:130px;font-size:16px;line-height:1.6}
+.memo-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
 .chat-form{display:flex;gap:6px;margin-top:8px}
 .chat-form input{padding:9px 10px}
 .chat-form button{flex:none}
@@ -194,13 +200,13 @@ body,body[data-time=night]{
   --bg:#111a2c;--panel:#18233b;--panel2:#202d4a;--field:#0d1525;--line:#2d3b5c;
   --text:#ece3c8;--muted:#8e98af;
   --accent:#c8243b;--accent-ink:#fff4ea;--hl:#ece3c8;--hl-ink:#111a2c;
-  --danger:#ff5468;--ok:#7fc29c;--ok-ink:#0c1a13;--paper:#ece3c8;--ink:#1a1712;
+  --host-c:#ffc857;--name-l:74%;--danger:#ff5468;--ok:#7fc29c;--ok-ink:#0c1a13;--paper:#ece3c8;--ink:#1a1712;
 }
 body[data-time=day]{
   --bg:#e6dcc5;--panel:#f6f0e1;--panel2:#ece3cf;--field:#fffaf0;--line:#cdbf9f;
   --text:#251f17;--muted:#7a6d58;
   --accent:#a81d32;--accent-ink:#fff6ea;--hl:#251f17;--hl-ink:#f6f0e1;
-  --danger:#b01e34;--ok:#3d7a55;--ok-ink:#fff;--paper:#fffaf0;--ink:#251f17;
+  --host-c:#a81d32;--name-l:27%;--danger:#b01e34;--ok:#3d7a55;--ok-ink:#fff;--paper:#fffaf0;--ink:#251f17;
 }
 body{transition:background-color .9s ease,color .9s ease}
 .card,button,input,select,.chatlog{transition:background-color .9s ease,border-color .9s ease,color .9s ease}
@@ -554,11 +560,13 @@ const nmFrom = (list, id) => { const p = list.find(x => x.id === id); return p ?
 const roleTag = r => r && ROLES[r] ? `${ico(r)}${ROLES[r].name}` : '';
 
 /* ----- 화면 조각 (진행자·참가자 공용) ----- */
+// 참가자 번호로 닉네임 색을 정함 (서로 멀리 떨어진 색이 차례로 나옴)
+const nameHue = id => Math.round((parseInt(String(id).slice(1), 10) || 0) * 137.5 % 360);
 function chatLineHtml(m, meId){
   if (m.from === 'sys') return `<div class="cl sys">${esc(m.text)}</div>`;
   const tag = m.ch === 'mafia' ? '<span class="ctag mafia">마피아</span>' : m.ch === 'dead' ? '<span class="ctag dead">관전석</span>' : '';
   if (m.from === 'host') return `<div class="cl host">${tag}<b>📢 진행자</b>${esc(m.text)}</div>`;
-  return `<div class="cl ${m.from === meId ? 'me' : ''}">${tag}<b>${esc(m.name)}</b>${esc(m.text)}</div>`;
+  return `<div class="cl ${m.from === meId ? 'me' : ''}" style="--h:${nameHue(m.from)}">${tag}<b>${esc(m.name)}</b>${esc(m.text)}</div>`;
 }
 function fillChatLog(el, list, meId){
   if (!el) return;
@@ -1373,6 +1381,19 @@ function onPlayerData(d){
     renderPlayer();
   }
 }
+/* ----- 개인 메모장: 이 기기에만 저장되고 진행자·다른 참가자에게 전송되지 않음 ----- */
+const MEMO_PRE = 'mafia_memo_';
+const memoKey = () => MEMO_PRE + P.code + '_' + P.name;
+function bindMemo(){
+  const el = byId('p-memo');
+  try {
+    Object.keys(localStorage).forEach(k => { if (k.startsWith(MEMO_PRE) && !k.startsWith(MEMO_PRE + P.code + '_')) localStorage.removeItem(k); });   // 지난 방 메모 정리
+    el.value = localStorage.getItem(memoKey()) || '';
+  } catch(e){}
+  const save = () => { try { localStorage.setItem(memoKey(), el.value); } catch(e){} };
+  el.oninput = save;
+  on('p-memoclear', () => { if (el.value && confirm('메모를 모두 지울까요?')){ el.value = ''; save(); } });
+}
 function buildPlayerSkeleton(){
   P.built = true; P.roleKey = ''; P.mainKey = '';
   app.innerHTML = `<div class="player" id="p-root">
@@ -1383,6 +1404,10 @@ function buildPlayerSkeleton(){
     <div class="conn-warn hidden" id="p-connwarn"></div>
     <div id="p-role"></div>
     <div id="p-main"></div>
+    <details class="card memo" open><summary>내 메모장</summary>
+      <textarea id="p-memo" maxlength="3000" autocomplete="off" aria-label="내 메모장" placeholder="예: 2일째 — 민수가 의사라고 주장"></textarea>
+      <div class="memo-foot"><span class="muted small">나만 볼 수 있어요 · 자동 저장</span><button class="small-btn" id="p-memoclear">지우기</button></div>
+    </details>
     <div class="card" id="p-chat">
       <h3>채팅 <span class="muted small" id="p-chatmode"></span></h3>
       <div class="chatlog" id="p-chatlog"></div>
@@ -1394,6 +1419,7 @@ function buildPlayerSkeleton(){
     <details class="card"><summary>참가자 명단 · 점수 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
       <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
   </div>`;
+  bindMemo();
   on('p-leave', () => {
     if (!confirm('방에서 나갈까요?')) return;
     P.kicked = true; P.joined = false; P.built = false;

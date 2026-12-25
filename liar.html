@@ -172,11 +172,17 @@ details summary{cursor:pointer;font-weight:700}
 .chat-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .chat-head h3{margin:0}
 .chatlog{height:220px;overflow-y:auto;background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:8px;font-size:14px;display:flex;flex-direction:column;gap:3px}
-.chatlog .cl{word-break:break-all;line-height:1.45}
-.chatlog .cl b{margin-right:5px}
-.chatlog .cl.me b{color:var(--hl)}
-.chatlog .cl.host{color:var(--hl)}
+/* 채팅: 닉네임은 사람마다 다른 색 + 굵게, 내용은 본문색 + 보통 굵기 */
+.chatlog .cl{flex:none;padding:3px 6px;border-radius:3px;font-weight:400;color:var(--text);word-break:break-word;overflow-wrap:anywhere;line-height:1.5}
+.chatlog .cl b{font-weight:800;color:hsl(var(--h,0) 85% var(--name-l,74%));margin-right:9px}
+.chatlog .cl.me{background:color-mix(in srgb,var(--text) 9%,transparent)}
+.chatlog .cl.host{font-weight:700;border-left:3px solid var(--host-c)}
+.chatlog .cl.host b{color:var(--host-c)}
 .chatlog .cl.sys{color:var(--muted);font-size:12px;text-align:center}
+/* 개인 메모장 */
+.memo summary{font-family:var(--display);font-weight:var(--dw);font-size:19px;line-height:1.2}
+.memo textarea{display:block;margin-top:10px;min-height:130px;font-size:16px;line-height:1.6}
+.memo-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
 .chat-form{display:flex;gap:6px;margin-top:8px}
 .chat-form input{padding:9px 10px}
 .chat-form button{flex:none}
@@ -189,7 +195,7 @@ details summary{cursor:pointer;font-weight:700}
   --bg:#2a2f2c;--panel:#333a36;--panel2:#3c443f;--field:#222724;--line:#4b5550;
   --text:#f1ecdf;--muted:#a4aca5;
   --accent:#f5c518;--accent-ink:#171917;--hl:#f5c518;--hl-ink:#171917;
-  --danger:#ff5a3c;--ok:#8bd17c;--ok-ink:#122011;--paper:#f1ecdf;--ink:#1b1d1b;
+  --host-c:#f5c518;--danger:#ff5a3c;--ok:#8bd17c;--ok-ink:#122011;--paper:#f1ecdf;--ink:#1b1d1b;
   --display:"Black Han Sans","Gothic A1",sans-serif;--dw:400;
   --body:"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --r:3px;--r2:4px;
@@ -706,10 +712,12 @@ function hostClearChat(){
   if (!confirm('채팅 기록을 모두 지울까요? (참가자 화면에서도 지워져요)')) return;
   H.chat = []; H.players.forEach(p => hsend(p, { t: 'chatclear' })); renderHostChat();
 }
+// 참가자 번호로 닉네임 색을 정함 (서로 멀리 떨어진 색이 차례로 나옴)
+const nameHue = id => Math.round((parseInt(String(id).slice(1), 10) || 0) * 137.5 % 360);
 function chatLineHtml(m, meId){
   if (m.from === 'sys') return `<div class="cl sys">${esc(m.text)}</div>`;
   if (m.from === 'host') return `<div class="cl host"><b>📢 진행자</b>${esc(m.text)}</div>`;
-  return `<div class="cl ${m.from === meId ? 'me' : ''}"><b>${esc(m.name)}</b>${esc(m.text)}</div>`;
+  return `<div class="cl ${m.from === meId ? 'me' : ''}" style="--h:${nameHue(m.from)}"><b>${esc(m.name)}</b>${esc(m.text)}</div>`;
 }
 function fillChatLog(el, list, meId){
   if (!el) return;
@@ -748,42 +756,12 @@ function onHostClose(conn){
 }
 function hostKick(id){
   const p = H.players.find(x => x.id === id); if (!p) return;
-  if (!p.bot && !confirm(`${p.name}님을 내보낼까요?`)) return;
+  if (!confirm(`${p.name}님을 내보낼까요?`)) return;
   hsend(p, { t: 'kicked' });
   const c = p.conn; p.conn = null;
   setTimeout(() => { try { c && c.close(); } catch(e){} }, 300);
   H.players = H.players.filter(x => x !== p);
   broadcast();
-}
-
-/* ----- 테스트용 봇 ----- */
-function hostAddBot(){
-  if (H.players.length >= MAX_PLAYERS) return toast(`최대 ${MAX_PLAYERS}명까지예요`);
-  let n = 1; while (H.players.some(p => p.name === '봇' + n)) n++;
-  H.players.push({ id: 'p' + (H.nextId++), name: '봇' + n, token: '', conn: null, online: true, bot: true, score: 0, roleMsg: null });
-  broadcast();
-}
-function hostRemoveBots(){ H.players = H.players.filter(p => !p.bot); broadcast(); }
-function botsVote(){
-  const seq = H.voteSeq;
-  H.players.filter(p => p.bot && H.roundIds.includes(p.id)).forEach(b => {
-    setTimeout(() => {
-      if (H.phase !== 'vote' || H.voteSeq !== seq || !H.players.includes(b)) return;
-      const opts = H.candidates.filter(id => id !== b.id); if (!opts.length) return;
-      // 시민 봇은 40% 확률로 라이어를 찍고, 나머지는 무작위
-      const t = b.id !== H.liarId && opts.includes(H.liarId) && Math.random() < 0.4 ? H.liarId : pick(opts);
-      H.votes[b.id] = t; broadcast();
-    }, 800 + Math.random() * 2500);
-  });
-}
-function botGuess(){
-  const b = H.players.find(p => p.id === H.liarId); if (!b || !b.bot) return;
-  setTimeout(() => {
-    if (H.phase !== 'guess' || H.guess) return;
-    // 30% 확률로 정답, 아니면 같은 주제의 다른 단어
-    H.guess = Math.random() < 0.3 ? H.word : pick((H.roundList || [H.word]).filter(w => w !== H.word).concat(H.word));
-    broadcast();
-  }, 2000);
 }
 
 /* ----- 라운드 진행 ----- */
@@ -805,7 +783,6 @@ function hostStartRound(randomCat){
   if (!pool.length){ H.used[key] = []; pool = list.slice(); }
   const word = pick(pool); H.used[key].push(word);
   const liarWord = H.settings.mode === 'fool' ? pick(list.filter(w => w !== word)) : null;
-  H.roundList = list;
   const ids = online.map(p => p.id);
   const liarId = pick(ids);
   Object.assign(H, {
@@ -830,7 +807,7 @@ function hostAddTime(){ H.timerEnd = Math.max(H.timerEnd || 0, Date.now()) + 300
 function hostStartVote(cands){
   H.phase = 'vote'; H.votes = {}; H.voteSeq++; H.timerEnd = null;
   H.candidates = cands ? cands.slice() : H.roundIds.slice();
-  broadcast(); botsVote();
+  broadcast();
 }
 function hostCloseVote(){
   const counts = {}; H.candidates.forEach(id => counts[id] = 0);
@@ -842,7 +819,7 @@ function hostCloseVote(){
   const top = tally.filter(x => x.count === max).map(x => x.id);
   if (top.length !== 1){ H.tie = top; H.phase = 'tie'; broadcast(); return; }
   H.accused = top[0];
-  if (H.accused === H.liarId){ H.phase = 'guess'; H.guess = null; broadcast(); botGuess(); }
+  if (H.accused === H.liarId){ H.phase = 'guess'; H.guess = null; broadcast(); }
   else hostFinish('liar', `${hn(H.accused)}님은 라이어가 아니었어요. 라이어 검거 실패!`, 'escape');
 }
 // how: 'escape'(검거 실패·동점) | 'guess'(검거됐지만 제시어 맞힘) | 'caught'(시민 승리)
@@ -997,11 +974,6 @@ function hostMainHtml(){
         <option value="60">1분</option><option value="120">2분</option><option value="180">3분</option><option value="300">5분</option><option value="0">제한 없음</option>
       </select></label>
     </section>
-    <section class="card">
-      <h3>혼자 테스트하기</h3>
-      <div class="muted small" style="margin-bottom:10px">봇을 넣으면 인원 수에 포함되고, 투표 때 자동으로 투표해요. 봇이 라이어로 걸리면 제시어도 자동으로 추측해요. 본인 휴대폰으로 참가하거나, 이 PC에서 참가 링크를 새 탭으로 열면 실제 참가자 화면도 볼 수 있어요.</div>
-      <div class="row" style="margin-top:0"><button id="h-addbot">🤖 봇 추가</button><button id="h-addbot3">🤖 봇 3명 추가</button><button id="h-rmbot">봇 모두 빼기</button></div>
-    </section>
     <button class="btn-primary wide" id="h-start" style="padding:16px;font-size:18px">게임 시작</button>
     <div class="muted small center" id="h-starthint" style="margin-top:8px"></div>
     <div class="card small muted" style="margin-top:12px">진행 순서: 각자 제시어 확인 → 한 명씩 제시어 설명 → 자유 토론 → 투표 → (라이어 검거 시) 라이어가 제시어 맞히기<br>점수: 라이어 생존 +3 · 라이어가 검거 후 제시어 맞힘 +3 · 라이어를 정확히 지목한 사람 +1 · 시민 승리 시 라이어 제외 전원 +1</div>`;
@@ -1058,9 +1030,6 @@ function bindHostMain(){
     on('s-custom', e => H.settings.custom = e.target.value, 'oninput');
     on('s-customname', e => H.settings.customName = e.target.value, 'oninput');
     on('h-start', () => hostStartRound(false));
-    on('h-addbot', hostAddBot);
-    on('h-addbot3', () => { for (let i = 0; i < 3; i++) hostAddBot(); });
-    on('h-rmbot', hostRemoveBots);
   }
   on('h-abort', () => { if (confirm('이번 라운드를 중단하고 대기실로 갈까요? (점수 변동 없음)')) hostLobby(); });
   on('h-prev', hostPrev); on('h-next', hostNext);
@@ -1129,7 +1098,7 @@ function renderHost(){
     let badge = '';
     if (ph !== 'lobby' && !H.roundIds.includes(p.id)) badge = '<span class="badge">관전</span>';
     else if (ph === 'vote') badge = H.votes[p.id] ? '<span class="badge ok">투표</span>' : '<span class="badge">대기</span>';
-    return `<li class="${p.online ? '' : 'off'}"><span class="dot ${p.online ? 'on' : ''}"></span><span class="pname">${p.bot ? '🤖 ' : ''}${esc(p.name)}</span>${badge}<span class="score">${p.score}</span>${ph === 'lobby' ? `<button class="x" data-kick="${p.id}" title="내보내기">✕</button>` : ''}</li>`;
+    return `<li class="${p.online ? '' : 'off'}"><span class="dot ${p.online ? 'on' : ''}"></span><span class="pname">${esc(p.name)}</span>${badge}<span class="score">${p.score}</span>${ph === 'lobby' ? `<button class="x" data-kick="${p.id}" title="내보내기">✕</button>` : ''}</li>`;
   }).join('') : '<li class="muted small">아직 아무도 없어요. QR이나 링크를 공유하세요!</li>';
 }
 
@@ -1232,6 +1201,19 @@ function onPlayerData(d){
     renderPlayer();
   }
 }
+/* ----- 개인 메모장: 이 기기에만 저장되고 진행자·다른 참가자에게 전송되지 않음 ----- */
+const MEMO_PRE = 'liar_memo_';
+const memoKey = () => MEMO_PRE + P.code + '_' + P.name;
+function bindMemo(){
+  const el = byId('p-memo');
+  try {
+    Object.keys(localStorage).forEach(k => { if (k.startsWith(MEMO_PRE) && !k.startsWith(MEMO_PRE + P.code + '_')) localStorage.removeItem(k); });   // 지난 방 메모 정리
+    el.value = localStorage.getItem(memoKey()) || '';
+  } catch(e){}
+  const save = () => { try { localStorage.setItem(memoKey(), el.value); } catch(e){} };
+  el.oninput = save;
+  on('p-memoclear', () => { if (el.value && confirm('메모를 모두 지울까요?')){ el.value = ''; save(); } });
+}
 function buildPlayerSkeleton(){
   P.built = true; P.roleKey = ''; P.mainKey = '';
   app.innerHTML = `<div class="player" id="p-root">
@@ -1242,6 +1224,10 @@ function buildPlayerSkeleton(){
     <div class="conn-warn hidden" id="p-connwarn"></div>
     <div id="p-role"></div>
     <div id="p-main"></div>
+    <details class="card memo" open><summary>내 메모장</summary>
+      <textarea id="p-memo" maxlength="3000" autocomplete="off" aria-label="내 메모장" placeholder="예: 민수 — 설명이 너무 두루뭉술함"></textarea>
+      <div class="memo-foot"><span class="muted small">나만 볼 수 있어요 · 자동 저장</span><button class="small-btn" id="p-memoclear">지우기</button></div>
+    </details>
     <div class="card hidden" id="p-chat">
       <h3>채팅</h3>
       <div class="chatlog" id="p-chatlog"></div>
@@ -1250,6 +1236,7 @@ function buildPlayerSkeleton(){
     <details class="card"><summary>용의자 명단 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
       <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
   </div>`;
+  bindMemo();
   on('p-leave', () => {
     if (!confirm('방에서 나갈까요?')) return;
     P.kicked = true; P.joined = false; P.built = false;
