@@ -44,7 +44,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hl)}
 .home{max-width:440px;margin:4vh auto 0}
 .home .logo svg{width:84px;height:84px;display:block}
 .home h1{font-size:48px;margin:6px 0 4px}
-.home>p{margin:0 0 22px;font-size:14px}
+.home p{margin:0 0 22px;font-size:14px}
 .divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0}
 .divider:before,.divider:after{content:"";flex:1;height:1.5px;background:var(--line)}
 #j-code{font-family:var(--display);font-weight:var(--dw);letter-spacing:8px;font-size:24px;text-align:center;color:var(--hl);text-transform:uppercase}
@@ -207,8 +207,8 @@ body{background-color:var(--bg);
   background-attachment:fixed}
 /* 경고 테이프 */
 .tape{height:12px;background:var(--tape);border-radius:1px}
-.home>.card{padding-top:30px;overflow:hidden}
-.home>.card:before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:var(--tape)}
+.home.main .card{padding-top:30px;overflow:hidden}
+.home.main .card:before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:var(--tape)}
 .topbar{border-bottom:none;position:relative;padding-bottom:18px}
 .topbar:after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--tape);opacity:.9}
 /* 거짓말 탐지기 그래프 */
@@ -237,6 +237,33 @@ body{background-color:var(--bg);
 .speaker{color:var(--paper)}
 .liar-name{letter-spacing:1px}
 .result-title{font-size:40px}
+/* ===== 참가자 화면: 휴대폰은 세로 한 줄, PC(마우스 + 넓은 창)는 가로 배치 ===== */
+.player{display:flex;flex-direction:column}
+.player>*,.pcol>*{min-width:0}
+.pcol{display:contents}
+.pcol .role-card{margin-top:0}
+#p-role{order:1}#p-main{order:2}.memo{order:3}#p-chat{order:4}#p-village{order:5}#p-log{order:6}#p-people{order:7}
+@media (min-width:900px) and (pointer:fine){
+  #app:has(.player){max-width:1400px}
+  .player{display:grid;max-width:none;gap:0 14px;align-items:start;grid-template-columns:310px minmax(0,1fr)}
+  .player>.topbar,.player>.conn-warn{grid-column:1/-1}
+  .pcol{display:block;min-width:0}
+  .home.main{max-width:980px;margin-top:9vh;display:grid;grid-template-columns:1fr 420px;gap:56px;align-items:center}
+  .home.main .logo,.home.main .logo svg{width:128px;height:128px}
+  .home.main h1{font-size:76px}
+  .pc-l{grid-column:1;grid-row:3}
+  .pc-r{grid-column:1;grid-row:4}
+  .pc-m{grid-column:2;grid-row:3/span 2}
+  .player{grid-template-rows:auto auto auto 1fr}
+  .vote-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .memo textarea{min-height:220px}
+}
+@media (min-width:1120px) and (pointer:fine){
+  .player{grid-template-columns:310px minmax(0,1fr) 340px}
+  .pc-r{grid-column:3;grid-row:3}
+  .pc-m{grid-row:3}
+  #p-chatlog{height:clamp(240px,calc(100vh - 430px),640px)}
+}
 </style>
 </head>
 <body>
@@ -578,13 +605,16 @@ function resultHtml(r, list){
 /* ---------------- 첫 화면 ---------------- */
 function renderHome(prefillCode, errMsg){
   app.innerHTML = `
-  <div class="home">
+  <div class="home main">
+    <div>
     <a class="back-home" href="./">← 게임 목록</a>
     <div class="logo"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12h44a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H30L18 54V44h-8a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" stroke="#f5c518" stroke-width="3.5"/><path d="M13 29h8l3-7 5 15 4-20 4 18 3-6h11" stroke="#ff5a3c" stroke-width="3"/></svg></div>
     <h1>라이어 게임</h1>
     <div class="kicker">한 명만 제시어를 모른다. 거짓말쟁이를 찾아라</div>
     <svg class="polygraph" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="M0 23H400"/><path d="M0 23c10-3 20 3 30 0s20-3 30 0 20 3 30 0 20-3 30 0 20 3 30 0 10 0 18 0"/><path class="spike" d="M168 23l7-15 8 32 8-38 8 42 8-30 7 16 6-7"/><path d="M226 23c10 3 20-3 30 0s20 3 30 0 20-3 30 0 20 3 30 0 20-3 30 0 14 0 14 0"/></svg>
     <p class="muted">진행자 1명 + 참가자 최대 ${MAX_PLAYERS}명 · 각자 휴대폰으로 참여</p>
+    </div>
+    <div>
     <div class="card">
       <h3>참가하기</h3>
       <label class="field"><span>방 코드</span><input id="j-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="예: K7M2Q" value="${esc(prefillCode || '')}"></label>
@@ -594,6 +624,7 @@ function renderHome(prefillCode, errMsg){
     </div>
     <div class="divider"><span>또는</span></div>
     <button class="wide" id="h-create">진행자로 방 만들기</button>
+    </div>
   </div>`;
   const go = () => {
     const code = byId('j-code').value.trim().toUpperCase();
@@ -1214,6 +1245,7 @@ function bindMemo(){
   el.oninput = save;
   on('p-memoclear', () => { if (el.value && confirm('메모를 모두 지울까요?')){ el.value = ''; save(); } });
 }
+const PC = window.matchMedia('(min-width:900px) and (pointer:fine)');   // PC 가로 배치 조건 (CSS와 같은 값)
 function buildPlayerSkeleton(){
   P.built = true; P.roleKey = ''; P.mainKey = '';
   app.innerHTML = `<div class="player" id="p-root">
@@ -1222,19 +1254,25 @@ function buildPlayerSkeleton(){
       <div class="muted small">방 ${esc(P.code)} · <b id="p-score" style="color:var(--hl)">0</b>점</div>
     </header>
     <div class="conn-warn hidden" id="p-connwarn"></div>
+    <div class="pcol pc-l">
     <div id="p-role"></div>
-    <div id="p-main"></div>
     <details class="card memo" open><summary>내 메모장</summary>
       <textarea id="p-memo" maxlength="3000" autocomplete="off" aria-label="내 메모장" placeholder="예: 민수 — 설명이 너무 두루뭉술함"></textarea>
       <div class="memo-foot"><span class="muted small">나만 볼 수 있어요 · 자동 저장</span><button class="small-btn" id="p-memoclear">지우기</button></div>
     </details>
+    </div>
+    <div class="pcol pc-m">
+    <div id="p-main"></div>
+    </div>
+    <div class="pcol pc-r">
     <div class="card hidden" id="p-chat">
       <h3>채팅</h3>
       <div class="chatlog" id="p-chatlog"></div>
       <div class="chat-form"><input id="p-chatin" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="메시지 입력"><button id="p-chatsend" class="small-btn">전송</button></div>
     </div>
-    <details class="card"><summary>용의자 명단 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
+    <details class="card" id="p-people" ${PC.matches ? 'open' : ''}><summary>용의자 명단 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
       <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
+    </div>
   </div>`;
   bindMemo();
   on('p-leave', () => {

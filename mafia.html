@@ -44,7 +44,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hl)}
 .home{max-width:440px;margin:4vh auto 0}
 .home .logo svg{width:84px;height:84px;display:block}
 .home h1{font-size:48px;margin:6px 0 4px}
-.home>p{margin:0 0 22px;font-size:14px}
+.home p{margin:0 0 22px;font-size:14px}
 .divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0}
 .divider:before,.divider:after{content:"";flex:1;height:1.5px;background:var(--line)}
 #j-code{font-family:var(--display);font-weight:var(--dw);letter-spacing:8px;font-size:24px;text-align:center;color:var(--hl);text-transform:uppercase}
@@ -278,6 +278,33 @@ body[data-time=night]{background-image:radial-gradient(1px 1px at 12% 18%,#fff8 
 .secretbar .sb-small{font-size:14px;gap:16px;color:#f1e4cf}
 .secretbar .sb-dead{text-decoration:line-through;opacity:.5}
 .speaker{color:var(--danger)}
+/* ===== 참가자 화면: 휴대폰은 세로 한 줄, PC(마우스 + 넓은 창)는 가로 배치 ===== */
+.player{display:flex;flex-direction:column}
+.player>*,.pcol>*{min-width:0}
+.pcol{display:contents}
+.pcol .role-card{margin-top:0}
+#p-role{order:1}#p-main{order:2}.memo{order:3}#p-chat{order:4}#p-village{order:5}#p-log{order:6}#p-people{order:7}
+@media (min-width:900px) and (pointer:fine){
+  #app:has(.player){max-width:1400px}
+  .player{display:grid;max-width:none;gap:0 14px;align-items:start;grid-template-columns:310px minmax(0,1fr)}
+  .player>.topbar,.player>.conn-warn{grid-column:1/-1}
+  .pcol{display:block;min-width:0}
+  .home.main{max-width:980px;margin-top:9vh;display:grid;grid-template-columns:1fr 420px;gap:56px;align-items:center}
+  .home.main .logo,.home.main .logo svg{width:128px;height:128px}
+  .home.main h1{font-size:76px}
+  .pc-l{grid-column:1;grid-row:3}
+  .pc-r{grid-column:1;grid-row:4}
+  .pc-m{grid-column:2;grid-row:3/span 2}
+  .player{grid-template-rows:auto auto auto 1fr}
+  .vote-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .memo textarea{min-height:220px}
+}
+@media (min-width:1120px) and (pointer:fine){
+  .player{grid-template-columns:310px minmax(0,1fr) 340px}
+  .pc-r{grid-column:3;grid-row:3}
+  .pc-m{grid-row:3}
+  #p-chatlog{height:clamp(240px,calc(100vh - 430px),640px)}
+}
 </style>
 </head>
 <body data-time="night">
@@ -625,12 +652,15 @@ function aliveListHtml(players, meId){
 function renderHome(prefillCode, errMsg){
   setTime('lobby');
   app.innerHTML = `
-  <div class="home">
+  <div class="home main">
+    <div>
     <a class="back-home" href="./">← 게임 목록</a>
     <div class="logo"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M54 38A24 24 0 1 1 26 8a19 19 0 0 0 28 30z" stroke="#ece3c8" stroke-width="3"/><g transform="translate(12 22) scale(1.6)" stroke="#c8243b" stroke-width="2.2"><path d="M2.5 17.5c3.5 1.8 15.5 1.8 19 0"/><path d="M5.5 16.5l1.3-7.2c.3-1.6 1.6-2.2 3.1-1.6l2.1.9 2.1-.9c1.5-.6 2.8 0 3.1 1.6l1.3 7.2"/><path d="M6.3 13.2c3.6 1.2 7.8 1.2 11.4 0"/></g></svg></div>
     <h1>마피아 게임</h1>
     <div class="kicker">밤에는 마피아가, 낮에는 마을이 움직인다</div>
     <p class="muted">진행자 1명 + 참가자 최대 ${MAX_PLAYERS}명 · 각자 휴대폰으로 참여</p>
+    </div>
+    <div>
     <div class="card">
       <h3>참가하기</h3>
       <label class="field"><span>방 코드</span><input id="j-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="예: K7M2Q" value="${esc(prefillCode || '')}"></label>
@@ -640,6 +670,7 @@ function renderHome(prefillCode, errMsg){
     </div>
     <div class="divider"><span>또는</span></div>
     <button class="wide" id="h-create">진행자로 방 만들기</button>
+    </div>
   </div>`;
   const go = () => {
     const code = byId('j-code').value.trim().toUpperCase();
@@ -1394,6 +1425,7 @@ function bindMemo(){
   el.oninput = save;
   on('p-memoclear', () => { if (el.value && confirm('메모를 모두 지울까요?')){ el.value = ''; save(); } });
 }
+const PC = window.matchMedia('(min-width:900px) and (pointer:fine)');   // PC 가로 배치 조건 (CSS와 같은 값)
 function buildPlayerSkeleton(){
   P.built = true; P.roleKey = ''; P.mainKey = '';
   app.innerHTML = `<div class="player" id="p-root">
@@ -1402,22 +1434,28 @@ function buildPlayerSkeleton(){
       <div class="muted small">방 ${esc(P.code)} · <b id="p-score" style="color:var(--hl)">0</b>점</div>
     </header>
     <div class="conn-warn hidden" id="p-connwarn"></div>
+    <div class="pcol pc-l">
     <div id="p-role"></div>
-    <div id="p-main"></div>
     <details class="card memo" open><summary>내 메모장</summary>
       <textarea id="p-memo" maxlength="3000" autocomplete="off" aria-label="내 메모장" placeholder="예: 2일째 — 민수가 의사라고 주장"></textarea>
       <div class="memo-foot"><span class="muted small">나만 볼 수 있어요 · 자동 저장</span><button class="small-btn" id="p-memoclear">지우기</button></div>
     </details>
+    </div>
+    <div class="pcol pc-m">
+    <div id="p-main"></div>
+    <div id="p-village"></div>
+    <div id="p-log"></div>
+    </div>
+    <div class="pcol pc-r">
     <div class="card" id="p-chat">
       <h3>채팅 <span class="muted small" id="p-chatmode"></span></h3>
       <div class="chatlog" id="p-chatlog"></div>
       <div class="chat-form" id="p-chatform"><input id="p-chatin" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="메시지 입력"><button id="p-chatsend" class="small-btn">전송</button></div>
       <div class="chat-off hidden" id="p-chatoff"></div>
     </div>
-    <div id="p-village"></div>
-    <div id="p-log"></div>
-    <details class="card"><summary>참가자 명단 · 점수 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
+    <details class="card" id="p-people" ${PC.matches ? 'open' : ''}><summary>참가자 명단 · 점수 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
       <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
+    </div>
   </div>`;
   bindMemo();
   on('p-leave', () => {

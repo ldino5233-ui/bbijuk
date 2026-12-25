@@ -58,7 +58,7 @@ input:focus,select:focus{outline:none;border-color:var(--hl)}
 .home{max-width:440px;margin:3vh auto 0}
 .home .logo{width:96px;height:96px}
 .home h1{font-size:56px;margin:4px 0 2px;letter-spacing:1px}
-.home>p{margin:0 0 20px;font-size:14px}
+.home p{margin:0 0 20px;font-size:14px}
 .divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0}
 .divider:before,.divider:after{content:"";flex:1;height:1.5px;background:var(--line)}
 #j-code{font-family:var(--display);font-weight:var(--dw);letter-spacing:8px;font-size:24px;text-align:center;color:var(--hl);text-transform:uppercase}
@@ -164,6 +164,28 @@ details summary{cursor:pointer;font-weight:700}
 .modal-box .qr{width:280px;height:280px;margin:0 auto 14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:10px 16px;border-radius:var(--r);font-size:14px;font-weight:700;z-index:60;max-width:90vw;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+/* ===== 참가자 화면: 휴대폰은 세로 한 줄, PC(마우스 + 넓은 창)는 가로 배치 ===== */
+.player{display:flex;flex-direction:column}
+.player>*,.pcol>*{min-width:0}
+.pcol{display:contents}
+.pcol .role-card{margin-top:0}
+#p-status{order:1}#p-panel{order:2}#p-wrap{order:3}#p-tbar{order:4}#p-people{order:5}
+@media (min-width:900px) and (pointer:fine){
+  #app:has(.player){max-width:1400px}
+  .player{display:grid;max-width:none;gap:0 14px;align-items:start;grid-template-columns:minmax(0,1fr) 360px}
+  .player>.topbar,.player>.conn-warn{grid-column:1/-1}
+  .pcol{display:block;min-width:0}
+  .home.main{max-width:980px;margin-top:9vh;display:grid;grid-template-columns:1fr 420px;gap:56px;align-items:center}
+  .home.main .logo,.home.main .logo svg{width:128px;height:128px}
+  .home.main h1{font-size:76px}
+  .pc-m{grid-column:1;grid-row:3}
+  .pc-l{grid-column:2;grid-row:3}
+  .player.lobby{max-width:900px;grid-template-columns:minmax(0,1fr)}
+  .player.lobby .pc-m{display:none}
+  .player.lobby .pc-l{grid-column:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:0 14px;align-items:start}
+  .player.lobby #p-status{grid-column:1/-1}
+  .pstatus{font-size:20px;padding:16px}
+}
 </style>
 </head>
 <body>
@@ -592,12 +614,15 @@ const unpack = a => ({ id: a[0], o: a[1], x: a[2], y: a[3], r: a[4], f: a[5], mo
 const LOGO = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="lg1" cx=".35" cy=".3"><stop offset="0" stop-color="#ff9a8c"/><stop offset=".5" stop-color="#e8453c"/><stop offset="1" stop-color="#8c1f18"/></radialGradient><radialGradient id="lg2" cx=".35" cy=".3"><stop offset="0" stop-color="#9cc6ff"/><stop offset=".5" stop-color="#2f7de1"/><stop offset="1" stop-color="#163f7a"/></radialGradient></defs><rect x="4" y="4" width="56" height="56" rx="6" fill="#d49c55"/><path d="M14 4v56M24 4v56M34 4v56M44 4v56M54 4v56M4 14h56M4 24h56M4 34h56M4 44h56M4 54h56" stroke="#7a4a22" stroke-opacity=".45" stroke-width="1"/><circle cx="22" cy="40" r="11" fill="url(#lg1)"/><circle cx="45" cy="20" r="9" fill="url(#lg2)"/><path d="M30 33l9-8" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 4"/></svg>`;
 function renderHome(prefillCode, errMsg){
   app.innerHTML = `
-  <div class="home">
+  <div class="home main">
+    <div>
     <a class="back-home" href="./">← 게임 목록</a>
     <div class="logo">${LOGO}</div>
     <h1>알까기</h1>
     <div class="kicker">당기고, 놓고, 날려라. 마지막까지 판에 남는 돌이 이긴다</div>
     <p class="muted" style="margin-top:6px">진행자 1명 + 참가자 최대 ${MAX_PLAYERS}명 · 개인전 / 팀전 · 각자 휴대폰으로 조준</p>
+    </div>
+    <div>
     <div class="card">
       <h3>참가하기</h3>
       <label class="field"><span>방 코드</span><input id="j-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="예: K7M2Q" value="${esc(prefillCode || '')}"></label>
@@ -607,6 +632,7 @@ function renderHome(prefillCode, errMsg){
     </div>
     <div class="divider"><span>또는</span></div>
     <button class="wide" id="h-create">진행자로 방 만들기</button>
+    </div>
   </div>`;
   const go = () => {
     const code = byId('j-code').value.trim().toUpperCase();
@@ -1420,6 +1446,7 @@ function syncStones(arr, snap){
   });
   Object.keys(P.view).forEach(id => { if (!seen[id]) delete P.view[id]; });
 }
+const PC = window.matchMedia('(min-width:900px) and (pointer:fine)');   // PC 가로 배치 조건 (CSS와 같은 값)
 function buildPlayerSkeleton(){
   P.built = true; P.panelKey = '';
   app.innerHTML = `<div class="player" id="p-root">
@@ -1428,12 +1455,16 @@ function buildPlayerSkeleton(){
       <div class="muted small">방 ${esc(P.code)}</div>
     </header>
     <div class="conn-warn hidden" id="p-connwarn"></div>
+    <div class="pcol pc-l">
     <div class="pstatus" id="p-status"></div>
     <div id="p-panel"></div>
+    <details class="card" id="p-people" ${PC.matches ? 'open' : ''}><summary>참가자 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
+      <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
+    </div>
+    <div class="pcol pc-m">
     <div class="pboard" id="p-wrap"><canvas id="p-cv"></canvas></div>
     <div class="tbar hidden" id="p-tbar" style="margin-bottom:10px"><i></i></div>
-    <details class="card"><summary>참가자 <span id="p-count"></span>명</summary><ul class="plist-player" id="p-list"></ul>
-      <button class="small-btn" id="p-leave" style="margin-top:12px">방 나가기</button></details>
+    </div>
   </div>`;
   on('p-leave', () => {
     if (!confirm('방에서 나갈까요?')) return;
@@ -1453,7 +1484,9 @@ function buildPlayerSkeleton(){
 }
 function sizePlayerCanvas(){
   const wrap = byId('p-wrap'), cv = byId('p-cv'); if (!wrap || !cv) return;
-  const S = Math.max(260, Math.floor(Math.min(wrap.clientWidth, window.innerHeight - 170)));
+  if (!wrap.clientWidth) return;   // 대기실처럼 판이 숨겨져 있을 때는 건너뜀 (보일 때 다시 계산)
+  const room = PC.matches ? window.innerHeight - (wrap.getBoundingClientRect().top + window.scrollY) - 44 : window.innerHeight - 170;
+  const S = Math.max(260, Math.floor(Math.min(wrap.clientWidth, room)));
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   cv.width = Math.round(S * dpr); cv.height = Math.round(S * dpr); cv.style.width = S + 'px'; cv.style.height = S + 'px';
   P.cvS = S; P.dpr = dpr;
@@ -1545,12 +1578,14 @@ function renderPlayer(){
   if (s.phase === 'lobby'){ html = '대기 중 — 진행자가 곧 시작해요'; }
   else if (s.phase === 'end'){ const win = s.winners.includes(P.id); html = win ? '🏆 승리!' : '경기 종료'; cls = win ? 'me' : ''; }
   else if (!me || me.spect){ html = '관전 중<small>다음 판부터 참여해요</small>'; }
-  else if (me.dead){ cls = 'dead'; html = s.me && s.me.held ? (s.me.queued ? `${ITEMS[s.me.held.k].em} ${ITEMS[s.me.held.k].name} 예약됨` : `${ITEMS[s.me.held.k].em} ${ITEMS[s.me.held.k].name} — 위 카드 설명대로 판을 탭하세요`) : '탈락했어요' + (s.cfg.items ? '<small>라운드마다 뽑기로 판을 뒤흔들 수 있어요</small>' : ''); }
+  else if (me.dead){ cls = 'dead'; html = s.me && s.me.held ? (s.me.queued ? `${ITEMS[s.me.held.k].em} ${ITEMS[s.me.held.k].name} 예약됨` : `${ITEMS[s.me.held.k].em} ${ITEMS[s.me.held.k].name} — 카드 설명대로 판을 탭하세요`) : '탈락했어요' + (s.cfg.items ? '<small>라운드마다 뽑기로 판을 뒤흔들 수 있어요</small>' : ''); }
   else if (s.moving){ html = '돌이 움직이는 중…'; }
   else if (s.turn === P.id){ cls = 'me'; html = '🎯 내 차례!<small>내 돌을 뒤로 당겼다가 놓으세요</small>'; }
   else if (turnP){ html = `${esc(turnP.name)}님 차례${mode === 'team' && me && turnP.team === me.team ? ' (우리 팀)' : ''}`; }
   st.className = 'pstatus ' + cls; st.innerHTML = html;
-  byId('p-wrap').classList.toggle('hidden', s.phase === 'lobby');
+  const lob = s.phase === 'lobby', wasHidden = byId('p-wrap').classList.contains('hidden');
+  byId('p-wrap').classList.toggle('hidden', lob); byId('p-root').classList.toggle('lobby', lob);
+  if (!lob && wasHidden) sizePlayerCanvas();
   // 아래 패널
   const held = s.me && s.me.held;
   const pk = [s.phase, me && me.dead ? 'd' : 'a', held ? held.k : '', s.me && s.me.canDraw ? 'c' : '', s.me && s.me.queued ? 'q' : '', P.rolling ? 'r' : '', mode, s.cfg.teams, me ? me.team : '', s.phase === 'end' ? s.winners.join(',') : ''].join('|');
@@ -1568,7 +1603,7 @@ function playerPanelHtml(s, me){
       ${mode === 'team' ? `<div class="label">팀 고르기</div><div class="seg" id="p-team">${TEAMS.slice(0, s.cfg.teams).map((t, i) => `<button data-v="${i}" class="${me && me.team === i ? 'sel' : ''}" style="${me && me.team === i ? `background:${t.c};border-color:${t.c};color:${isLight(t.c) ? '#1b1511' : '#fff'}` : `border-color:${t.c}`}">${t.n}</button>`).join('')}</div>` : ''}
       <div class="muted small" style="margin-top:12px">${mode === 'team' ? `팀전 · ${s.cfg.teams}팀` : '개인전'} · 1인당 돌 ${s.cfg.stones}개 · 뽑기 ${s.cfg.items ? '켜짐' : '꺼짐'}</div>
       <ul class="howto" style="text-align:left;margin-top:12px">
-        <li>내 차례가 오면 <b>내 돌을 손가락으로 잡고 뒤로 당겼다 놓으세요</b>.</li>
+        <li>내 차례가 오면 <b>내 돌을 손가락이나 마우스로 잡고 뒤로 당겼다 놓으세요</b>.</li>
         <li>판 밖으로 떨어지면 사라져요. 돌이 다 없어지면 탈락!</li>
         ${s.cfg.items ? '<li>탈락하면 라운드마다 <b>뽑기</b>로 판에 아이템을 깔 수 있어요.</li>' : ''}
       </ul></div>`;
@@ -1589,7 +1624,7 @@ function playerPanelHtml(s, me){
     const how = it.target === 'stone' ? '판에서 <b>돌 하나를 탭</b>해 고르세요' : it.target === 'dir' ? '판을 탭해서 <b>바람 방향</b>을 정하세요 (가운데 → 탭한 곳)' : it.target === 'edge' ? '<b>막고 싶은 가장자리 근처</b>를 탭하세요' : '판에서 <b>놓을 곳을 탭</b>하세요 (끌어서 옮길 수 있어요)';
     return `<div class="card">
       <div class="itemcard"><div class="em">${it.em}</div><div><div class="nm">${it.name}</div><div class="muted small">${esc(it.desc)}${it.dur ? ` · ${it.dur}라운드 유지` : ''}</div></div></div>
-      <div class="small" style="margin:10px 0 8px">👇 ${how}</div>
+      <div class="small" style="margin:10px 0 8px">👉 ${how}</div>
       <button class="btn-primary wide" id="p-use" disabled>여기에 사용하기</button>
       <div class="muted small center" id="p-usehint" style="margin-top:6px"></div>
     </div>`;
@@ -1617,7 +1652,7 @@ function updatePanelButtons(){
   const ok = !!P.ghost && (s.phase === 'aim' || (s.phase === 'move' && !quake));
   b.disabled = !ok;
   b.textContent = s.phase === 'move' && !quake ? '여기에 예약하기' : '여기에 사용하기';
-  if (h) h.textContent = s.phase === 'move' ? (quake ? '지진은 돌이 멈춘 뒤에 쓸 수 있어요' : '돌이 움직이는 중 — 예약하면 멈추자마자 설치돼요') : (!P.ghost ? '먼저 아래 판을 탭하세요' : '');
+  if (h) h.textContent = s.phase === 'move' ? (quake ? '지진은 돌이 멈춘 뒤에 쓸 수 있어요' : '돌이 움직이는 중 — 예약하면 멈추자마자 설치돼요') : (!P.ghost ? '먼저 판을 탭하세요' : '');
 }
 
 /* ---------------- 시작 ---------------- */
