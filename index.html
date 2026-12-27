@@ -32,12 +32,13 @@ header{max-width:620px}
 h1{font-family:"Black Han Sans",var(--body);font-weight:400;font-size:clamp(44px,8vw,76px);line-height:1.02;margin:0 0 14px;letter-spacing:-.5px;text-shadow:0 3px 0 rgba(0,0,0,.25)}
 .lead{font-size:17px;color:var(--chalk-dim);margin:0 0 44px;max-width:44ch}
 /* 게임 상자 */
-.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:34px 30px;align-items:start}
+.shelf{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:34px 26px;align-items:start}
 .box{position:relative;display:flex;flex-direction:column;min-height:360px;text-decoration:none;border-radius:6px;padding:26px 24px 22px;overflow:hidden;
   box-shadow:0 10px 0 -2px rgba(0,0,0,.35),0 26px 40px rgba(0,0,0,.45);transition:transform .2s ease,box-shadow .2s ease}
 .box:nth-child(1){transform:rotate(-1.6deg)}
 .box:nth-child(2){transform:rotate(1.2deg) translateY(18px)}
 .box:nth-child(3){transform:rotate(-.8deg) translateY(6px)}
+.box:nth-child(4){transform:rotate(1deg)}
 .box:hover,.box:focus-visible{transform:rotate(0) translateY(-6px);box-shadow:0 14px 0 -2px rgba(0,0,0,.35),0 34px 50px rgba(0,0,0,.5)}
 .box:focus-visible{outline:3px solid var(--chalk);outline-offset:4px}
 .box h2{margin:0 0 8px;line-height:1.05}
@@ -85,6 +86,16 @@ h1{font-family:"Black Han Sans",var(--body);font-weight:400;font-size:clamp(44px
 .alk .facts{position:relative}
 .alk .facts li{background:rgba(43,26,12,.14);color:#3a2410}
 .alk .open{position:relative;background:#2b1a0c;color:#f2c88a}
+/* 포차 그랑프리 상자: 천막 */
+.kart{background:#fff1d6;color:#24120c;padding-top:62px}
+.kart:before{content:"";position:absolute;left:0;right:0;top:0;height:44px;background:repeating-linear-gradient(90deg,#d63d18 0 26px,#fffaf0 26px 52px);
+  -webkit-mask:radial-gradient(circle 13px at 13px 30px,#000 98%,transparent) 0 0/26px 44px repeat-x,linear-gradient(#000 0 0) 0 0/100% 30px no-repeat;
+  mask:radial-gradient(circle 13px at 13px 30px,#000 98%,transparent) 0 0/26px 44px repeat-x,linear-gradient(#000 0 0) 0 0/100% 30px no-repeat}
+.kart .cart{display:block;width:150px;height:84px;margin-bottom:10px}
+.kart h2{font-family:"Black Han Sans",var(--body);font-weight:400;font-size:36px;white-space:nowrap;letter-spacing:-1px;color:#d63d18}
+.kart p{color:#6b4636;font-weight:500}
+.kart .facts li{background:rgba(214,61,24,.12);color:#8e2a0e}
+.kart .open{background:#d63d18;color:#fff8ea}
 /* 시작 방법 */
 .how{margin-top:84px;display:grid;grid-template-columns:repeat(3,1fr);gap:26px;padding-top:26px;border-top:2px dashed rgba(243,238,226,.25)}
 .how h3{grid-column:1/-1;margin:0;font-family:"Black Han Sans",var(--body);font-weight:400;font-size:26px}
@@ -105,7 +116,7 @@ footer{margin-top:40px;font-size:12px;color:rgba(243,238,226,.45)}
 <main>
   <header>
     <h1>오늘 밤,<br>누가 거짓말을 할까</h1>
-    <p class="lead">진행자는 PC 한 대, 참가자는 각자 휴대폰으로. 설치 없이 QR만 찍으면 게임에 따라 최대 12~20명까지 함께할 수 있어요.</p>
+    <p class="lead">진행자는 PC 한 대, 참가자는 각자 휴대폰으로. 설치 없이 QR만 찍으면 게임에 따라 최대 10~20명까지 함께할 수 있어요.</p>
   </header>
 
   <section class="shelf" aria-label="게임 선택">
@@ -143,6 +154,14 @@ footer{margin-top:40px;font-size:12px;color:rgba(243,238,226,.45)}
       <p>휴대폰에서 내 돌을 당겼다 놓아 상대 돌을 판 밖으로 날려요. 탈락하면 뽑기로 범퍼·먹구름을 깔아 판을 뒤흔들어요.</p>
       <ul class="facts"><li>2~12명</li><li>개인전 · 팀전</li><li>탈락자 뽑기</li></ul>
       <span class="open">알까기 열기</span>
+    </a>
+
+    <a class="box kart" href="kart.html">
+      <svg class="cart" viewBox="0 0 150 84" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 34h16M0 48h12" stroke="#f6b62e" stroke-width="4"/><path d="M22 28h22v8H22z" fill="#d63d18"/><path d="M33 36v14" stroke="#24120c" stroke-width="4"/><path d="M28 50h44l12-6h14l40 14v6H28z" fill="#d63d18"/><path d="M100 50l34 11" stroke="#fffaf0" stroke-width="4"/><path d="M126 66h20" stroke="#24120c" stroke-width="5"/><path d="M71 16c-3-9-1-14 2-14s4 6 3 13M82 15c0-9 3-13 6-12s2 8-1 14" fill="#fbf5ee" stroke="#24120c" stroke-width="2"/><circle cx="79" cy="29" r="14" fill="#fbf5ee" stroke="#24120c" stroke-width="2"/><path d="M65 27a14 14 0 0 1 28 0z" fill="#1b7f55" stroke="#24120c" stroke-width="2"/><circle cx="87" cy="32" r="2" fill="#24120c"/><circle cx="42" cy="64" r="15" fill="#24120c"/><circle cx="42" cy="64" r="7" fill="#f6b62e"/><circle cx="114" cy="66" r="13" fill="#24120c"/><circle cx="114" cy="66" r="6" fill="#f6b62e"/></svg>
+      <h2>포차 그랑프리</h2>
+      <p>동물 드라이버를 경주차에 태우고 야시장과 고갯길을 달려요. 드리프트로 부스터를 모으고 꼬치 로켓으로 앞차를 노리세요.</p>
+      <ul class="facts"><li>1~10명</li><li>자동차 5종</li><li>코스 9개</li><li>스피드전 · 아이템전</li><li>개인전 · 팀전</li></ul>
+      <span class="open">포차 그랑프리 열기</span>
     </a>
   </section>
 
