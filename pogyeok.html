@@ -428,7 +428,7 @@ const IC = {
 const icon = (k, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 40 40" fill="none" stroke="#1c2326" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg>`;
 </script><script>
 /* ============================================================
-   사운드 엔진 — 음원 파일 없이 Web Audio로 직접 합성
+   사운드 엔진 — 대기실 음악은 mp3 파일, 나머지는 Web Audio로 직접 합성
    ============================================================ */
 const SND = (() => {
   const S = Object.assign({ bgm: true, sfx: true, vol: 0.6, phone: false },
@@ -457,7 +457,7 @@ const SND = (() => {
   function unlock(){
     if (!init()) return;
     if (ctx.state !== 'running') ctx.resume().then(() => { if (want !== cur) bgm(want); }, () => {});
-    else if (want !== cur) bgm(want);
+    else if (want !== cur) bgm(want); else lobSync();
   }
   function env(g, t, dur, v, o){
     const a = o.a || 0.004;
@@ -512,8 +512,21 @@ const SND = (() => {
       if (bar >= 4 && [0, 4, 6, 10, 12].includes(i)) N(B(), r + 24 + [0, 3, 7, 5, 3][[0, 4, 6, 10, 12].indexOf(i)], t, sd * 2, { type: 'square', vol: .03, lp: 2200, verb: true }); else if (i === 0) [0, 3, 7].forEach(q => N(B(), r + 12 + q, t, sd * 6, { type: 'sawtooth', vol: .018, lp: 1300, verb: true }));
     }}
   };
+  /* 대기실 음악 파일: HTML과 같은 폴더에 둠. 이름은 앞에서부터 차례로 찾고, 없으면 합성 음악이 대신 나옴. gain = 곡 음량 보정 */
+  const LOB = { src: ['Korean Night Market Fun.mp3', 'Korean_Night_Market_Fun.mp3'], gain: 1, bad: false, el: null, g: null, i: 0, off: 0 };
+  function lobInit(){
+    const e = LOB.el = new Audio(); e.loop = true; e.preload = 'auto';
+    e.onerror = () => { if (++LOB.i < LOB.src.length){ e.src = encodeURI(LOB.src[LOB.i]); lobSync(); } else LOB.bad = true; };
+    e.src = encodeURI(LOB.src[0]);
+    if (location.protocol !== 'file:'){ LOB.g = ctx.createGain(); LOB.g.gain.value = 0; ctx.createMediaElementSource(e).connect(LOB.g); LOB.g.connect(bgmBus); }   // 아이폰에서도 음량 조절이 되도록 Web Audio로 연결
+  }
+  function lobSync(){
+    const c = ctx; if (!c || c.state !== 'running' || LOB.bad) return; const want = cur === 'camp' && S.bgm; if (!LOB.el){ if (!want) return; lobInit(); }
+    const e = LOB.el; clearTimeout(LOB.off); if (LOB.g) LOB.g.gain.setTargetAtTime(want ? LOB.gain : 0, c.currentTime, want ? .3 : .12); else e.volume = want ? Math.min(1, LOB.gain * BGM_LEVEL * S.vol) : 0;
+    if (want){ if (e.paused){ if (LOB.i === 0 || e.readyState) try { if (LOB.reset) e.currentTime = 0; } catch(_){} LOB.reset = false; const p = e.play(); if (p) p.catch(() => {}); } } else LOB.off = setTimeout(() => e.pause(), 500);
+  }
   function sched(){
-    if (!ctx || !cur || !TR[cur]) return;
+    if (!ctx || !cur || !TR[cur] || (cur === 'camp' && !LOB.bad)) return;
     const tr = TR[cur], sd = 60 / tr.bpm / tr.div;
     if (nextT < ctx.currentTime - 0.5) nextT = ctx.currentTime + 0.05;
     while (nextT < ctx.currentTime + 0.2){ try { tr.play(step, nextT, sd); } catch(e){} nextT += sd; step++; }
@@ -523,7 +536,7 @@ const SND = (() => {
     if (!ctx) return;
     if (ctx.state !== 'running'){ ctx.resume().then(() => { if (ctx.state === 'running' && want !== cur) bgm(want); }, () => {}); return; }
     if (want === cur) return;
-    cur = want; step = 0; nextT = ctx.currentTime + 0.15;
+    cur = want; step = 0; nextT = ctx.currentTime + 0.15; if (cur === 'camp') LOB.reset = true; lobSync();
     const now = ctx.currentTime;
     bgmBus.gain.cancelScheduledValues(now);
     bgmBus.gain.setValueAtTime(0.0001, now);
@@ -599,9 +612,9 @@ chg(t, k){ chgStop(); /* 탱크마다 다른 기 모으는 소리: [파형, 시�
     if (!ctx || ctx.state !== 'running' || !FX[name]) return;
     FX[name](ctx.currentTime + 0.02, arg);
   }
-  function setBgm(v){ S.bgm = v; save(); if (ctx){ bgmBus.gain.cancelScheduledValues(ctx.currentTime); bgmBus.gain.setTargetAtTime(v ? BGM_LEVEL : 0, ctx.currentTime, 0.2); } }
+  function setBgm(v){ S.bgm = v; save(); lobSync(); if (ctx){ bgmBus.gain.cancelScheduledValues(ctx.currentTime); bgmBus.gain.setTargetAtTime(v ? BGM_LEVEL : 0, ctx.currentTime, 0.2); } }
   function setSfx(v){ S.sfx = v; save(); if (ctx) sfxBus.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05); }
-  function setVol(v){ S.vol = v; save(); if (ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
+  function setVol(v){ S.vol = v; save(); lobSync(); if (ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
   function setPhone(v){ S.phone = v; save(); }
   document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('keydown', unlock, true);

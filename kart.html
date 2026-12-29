@@ -390,12 +390,12 @@ function botInput(k, b, T){
 }
 const TCACHE = {}; const track = id => TCACHE[id] || (TCACHE[id] = buildTrack(TRACKS.find(t => t.id === id)));
 
-/* ── 소리: 전부 즉석 합성 ─────────────────── */
+/* ── 소리: 대기실 음악은 mp3 파일, 나머지는 즉석 합성 ─────────────────── */
 const SND = (() => {
   const S = Object.assign({ bgm: true, sfx: true, vol: .6 }, (() => { try { return JSON.parse(localStorage.getItem('game_audio') || '{}'); } catch(e){ return {}; } })());
   if (TOUCH) try { S.bgm = localStorage.getItem('kart_bgm') === '1'; S.sfx = localStorage.getItem('kart_sfx') !== '0'; } catch(e){ S.bgm = false; }
   try { S.mute = localStorage.getItem('kart_mute') === '1'; } catch(e){ S.mute = false; }
-  let x = null, master, mus, fx, noise, eng, engG, engF, scr, scrG, seq = 0, nextT = 0, playing = false, timer, mel = [];
+  let x = null, master, mus, fx, noise, eng, engG, engF, scr, scrG, seq = 0, nextT = 0, playing = false, tune = 'lobby', timer, mel = [];
   const save = () => { try { if (TOUCH){ localStorage.setItem('kart_bgm', S.bgm ? '1' : '0'); localStorage.setItem('kart_sfx', S.sfx ? '1' : '0'); } else localStorage.setItem('game_audio', JSON.stringify({ ...S, mute: undefined })); localStorage.setItem('kart_mute', S.mute ? '1' : '0'); } catch(e){} }, hz = n => 440 * Math.pow(2, (n - 69) / 12);
   const room = () => typeof C !== 'undefined' && C.st && !(C.host && H.solo) ? C.st.cfg.mus : null;
   const heard = () => { const m = room(); return !m ? S.bgm : C.host ? m.on : m.on && m.all && !S.mute; };
@@ -410,10 +410,23 @@ const SND = (() => {
   }
   function tone(bus, f, t, d, v, ty, f2){ const o = x.createOscillator(), g = x.createGain(); o.type = ty || 'square'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g); g.connect(bus); o.start(t); o.stop(t + d); }
   function hiss(bus, t, d, v, f, ty){ const s = x.createBufferSource(), g = x.createGain(), q = x.createBiquadFilter(); s.buffer = noise; q.type = ty || 'highpass'; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0005, t + d); s.connect(q); q.connect(g); g.connect(bus); s.start(t, Math.random() * .5, d); }
+  /* 대기실 음악 파일: HTML과 같은 폴더에 둠. 이름은 앞에서부터 차례로 찾고, 없으면 합성 음악이 대신 나옴. gain = 곡 음량 보정 */
+  const LOB = { src: ['Korean Night Market Fun.mp3', 'Korean_Night_Market_Fun.mp3'], gain: 1.5, bad: false, el: null, g: null, i: 0, off: 0 };
+  function lobInit(){
+    const e = LOB.el = new Audio(); e.loop = true; e.preload = 'auto';
+    e.onerror = () => { if (++LOB.i < LOB.src.length){ e.src = encodeURI(LOB.src[LOB.i]); lobSync(); } else LOB.bad = true; };
+    e.src = encodeURI(LOB.src[0]);
+    if (location.protocol !== 'file:'){ LOB.g = x.createGain(); LOB.g.gain.value = 0; x.createMediaElementSource(e).connect(LOB.g); LOB.g.connect(mus); }   // 아이폰에서도 음량 조절이 되도록 Web Audio로 연결
+  }
+  function lobSync(){
+    const c = x; if (!c || c.state !== 'running' || LOB.bad) return; const want = playing && tune === 'lobby' && heard(); if (!LOB.el){ if (!want) return; lobInit(); }
+    const e = LOB.el; clearTimeout(LOB.off); if (LOB.g) LOB.g.gain.setTargetAtTime(want ? LOB.gain : 0, c.currentTime, want ? .3 : .12); else e.volume = want ? Math.min(1, LOB.gain * level() * S.vol) : 0;
+    if (want){ if (e.paused){ if (LOB.i === 0 || e.readyState) try { if (LOB.reset) e.currentTime = 0; } catch(_){} LOB.reset = false; const p = e.play(); if (p) p.catch(() => {}); } } else LOB.off = setTimeout(() => e.pause(), 500);
+  }
   /* 배경음악: 5음계 위를 걷는 즉흥 멜로디 + 쿵짝 리듬 */
   const SC = [0, 3, 5, 7, 10], CH = [0, 0, 5, 0, 3, 5, 7, 0];
   function sched(){
-    if (!playing || !x || x.state !== 'running') return; if (nextT < x.currentTime) nextT = x.currentTime + .05;
+    if (!playing || !x || x.state !== 'running' || (tune === 'lobby' && !LOB.bad)) return; if (nextT < x.currentTime) nextT = x.currentTime + .05;
     while (nextT < x.currentTime + .25){
       const i = seq % 16, bar = Math.floor(seq / 16), r = 45 + CH[bar % 8], t = nextT;
       if (bar % 4 === 0 && i === 0){ mel = []; let p = 5; for (let q = 0; q < 32; q++){ p = clamp(p + pick([-2, -1, -1, 0, 1, 1, 2]), 1, 11); mel.push(Math.random() < (q % 2 ? .55 : .85) ? p : -1); } }
@@ -430,10 +443,10 @@ const SND = (() => {
     hit: t => { hiss(fx, t, .4, .7, 900, 'lowpass'); tone(fx, 700, t, .6, .3, 'sawtooth', 90); }, block: t => { tone(fx, 1250, t, .5, .3, 'triangle'); tone(fx, 1870, t, .4, .2, 'triangle'); }, slow: t => tone(fx, 520, t, .8, .3, 'triangle', 110), warn: t => { for (let i = 0; i < 5; i++) tone(fx, i % 2 ? 700 : 940, t + i * .13, .12, .26); },
     use: t => tone(fx, 330, t, .16, .3, 'square', 760), stock: t => [0, 1].forEach(i => tone(fx, 780 + i * 390, t + i * .08, .14, .25)), fin: t => [0, 4, 7, 12, 16].forEach((n, i) => tone(fx, hz(67 + n), t + i * .1, .35, .28)), lap: t => [0, 7].forEach((n, i) => tone(fx, hz(74 + n), t + i * .1, .2, .25))
   };
-  return { S, save, room, heard, level, apply(){ if (x) mus.gain.setTargetAtTime(level(), x.currentTime, .05); }, unlock(){ init(); if (x && x.state !== 'running') x.resume().catch(() => {}); }, fx(n){ if (x && S.sfx && x.state === 'running') FX[n](x.currentTime + .005); },
+  return { S, save, room, heard, level, apply(){ if (x) mus.gain.setTargetAtTime(level(), x.currentTime, .05); lobSync(); }, unlock(){ init(); if (x && x.state !== 'running') x.resume().then(lobSync, () => {}); else lobSync(); }, fx(n){ if (x && S.sfx && x.state === 'running') FX[n](x.currentTime + .005); },
     engine(v, dr, bst){ if (!x) return; const t = x.currentTime; engG.gain.setTargetAtTime(v == null ? 0 : .05 + v * .0012, t, .08); if (v != null){ eng.frequency.setTargetAtTime(48 + v * 3.4 + (bst ? 26 : 0), t, .06); engF.frequency.setTargetAtTime(260 + v * 22, t, .1); } scrG.gain.setTargetAtTime(dr ? .22 : 0, t, .05); },
-    music(p){ playing = p; clearInterval(timer); if (p) timer = setInterval(sched, 90); },
-    toggle(k){ S[k] = !S[k]; save(); this.unlock(); if (x){ mus.gain.setTargetAtTime(level(), x.currentTime, .03); fx.gain.value = S.sfx ? .9 : 0; } } };
+    music(p, n){ n = n || 'lobby'; if (n !== tune){ tune = n; LOB.reset = true; seq = 0; nextT = 0; } playing = p; lobSync(); clearInterval(timer); if (p) timer = setInterval(sched, 90); },
+    toggle(k){ S[k] = !S[k]; save(); this.unlock(); if (x){ mus.gain.setTargetAtTime(level(), x.currentTime, .03); fx.gain.value = S.sfx ? .9 : 0; } lobSync(); } };
 })();
 const SNDN = { bgm: '배경음악', sfx: '효과음' };
 const sndOn = k => k === 'bgm' ? SND.heard() : SND.S.sfx;
@@ -817,7 +830,7 @@ function onRace(d){
   if (mine && d.resume){ const q = d.resume, k = C.race.ks[C.me]; Object.assign(k, { x: q[1], z: q[2], h: q[3], m: q[7], s: q[6] }); locate(T, k, true); k.raw = k.idx * T.ds + k.al; if (d.fin) { C.race.fin[C.me] = 1; k.fin = true; } }
   if (d.bx) for (const [i, ms] of d.bx) C.race.boxT[i] = now() + ms;
   if (d.fins) for (const id of d.fins) C.race.fin[id] = 1;
-  C.race.me = mine ? C.race.ks[C.me] : null; C.follow = 'auto'; C.autoId = null; screenRace(); SND.music(true); wake();
+  C.race.me = mine ? C.race.ks[C.me] : null; C.follow = 'auto'; C.autoId = null; screenRace(); SND.music(true, 'race'); wake();
 }
 let wl = null; async function wake(){ try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch(e){} }
 
