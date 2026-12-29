@@ -418,12 +418,12 @@ const SND = (() => {
   };
 
   /* ---------------- 배경음악 파일 (대기실·증언·토론) ---------------- */
-  // 곡을 서로 바꾸려면 src의 파일 이름만 맞바꾸세요.
+  // 곡을 서로 바꾸려면 src의 [ ] 부분을 통째로 맞바꾸세요.
   // gain: 곡별 음량 보정 (0~1). 음악이 크거나 작으면 이 값만 바꾸세요.
   const FILES = {
-    jazz:  { src: 'Red_Herring_Groove.mp3', gain: 0.9 },    // 대기실
-    think: { src: 'Board_Game_Whispers.mp3', gain: 0.7 },   // 증언 (한 명씩 설명)
-    tense: { src: 'The_Sneaky_Heist.mp3', gain: 0.8 }       // 자유 토론
+    jazz:  { src: ["Red Herring Groove.mp3", "Red_Herring_Groove.mp3"], gain: 0.9 },    // 대기실
+    think: { src: ["Board Game Whispers.mp3", "Board_Game_Whispers.mp3"], gain: 0.7 },   // 증언 (한 명씩 설명)
+    tense: { src: ["The Sneaky Heist.mp3", "The_Sneaky_Heist.mp3"], gain: 0.8 }       // 자유 토론
   };
   let fadeTimer = null;
   const fileOk = n => !!FILES[n] && !FILES[n].bad;
@@ -431,8 +431,9 @@ const SND = (() => {
     const f = FILES[n];
     if (!f.el){
       f.lvl = 0; f.el = new Audio(); f.el.loop = true; f.el.preload = 'auto'; f.el.volume = 0;
-      f.el.onerror = () => { f.bad = true; if (cur === n){ step = 0; nextT = ctx.currentTime + 0.05; } };   // 합성 음악으로 대체
-      f.el.src = f.src;
+      let i = 0;   // src의 이름을 앞에서부터 차례로 시도
+      f.el.onerror = () => { if (++i < f.src.length){ f.el.src = encodeURI(f.src[i]); if (cur === n) playFile(n); return; } f.bad = true; if (cur === n){ step = 0; nextT = ctx.currentTime + 0.05; } };   // 합성 음악으로 대체
+      f.el.src = encodeURI(f.src[0]);
     }
     return f.el;
   }

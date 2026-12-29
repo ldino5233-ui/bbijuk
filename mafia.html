@@ -458,8 +458,8 @@ const SND = (() => {
   /* ---------------- 배경음악 파일 (낮·밤) ---------------- */
   // gain: 곡별 음량 보정 (0~1). 음악이 크거나 작으면 이 값만 바꾸세요.
   const FILES = {
-    day:   { src: 'Agents_Walk.mp3', gain: 0.8 },
-    night: { src: 'Countdown_to_Breach.mp3', gain: 1 }
+    day:   { src: ["Agent's Walk.mp3", "Agents_Walk.mp3"], gain: 0.8 },
+    night: { src: ["Countdown to Breach.mp3", "Countdown_to_Breach.mp3"], gain: 1 }
   };
   let fadeTimer = null;
   const fileOk = n => !!FILES[n] && !FILES[n].bad;
@@ -467,8 +467,9 @@ const SND = (() => {
     const f = FILES[n];
     if (!f.el){
       f.lvl = 0; f.el = new Audio(); f.el.loop = true; f.el.preload = 'auto'; f.el.volume = 0;
-      f.el.onerror = () => { f.bad = true; if (cur === n){ step = 0; nextT = ctx.currentTime + 0.05; } };   // 합성 음악으로 대체
-      f.el.src = f.src;
+      let i = 0;   // src의 이름을 앞에서부터 차례로 시도
+      f.el.onerror = () => { if (++i < f.src.length){ f.el.src = encodeURI(f.src[i]); if (cur === n) playFile(n); return; } f.bad = true; if (cur === n){ step = 0; nextT = ctx.currentTime + 0.05; } };   // 합성 음악으로 대체
+      f.el.src = encodeURI(f.src[0]);
     }
     return f.el;
   }
