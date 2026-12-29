@@ -432,11 +432,11 @@ const icon = (k, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 40 40" fill=
    ============================================================ */
 const SND = (() => {
   const S = Object.assign({ bgm: true, sfx: true, vol: 0.6, phone: false },
-    (() => { try { return JSON.parse(localStorage.getItem('game_audio') || '{}'); } catch(e){ return {}; } })());
+    (() => { try { return JSON.parse(localStorage.getItem('pog_audio') || '{}'); } catch(e){ return {}; } })());
   let ctx = null, master, bgmBus, sfxBus, verbIn, noiseBuf, cur = null, want = null, timer = null, step = 0, nextT = 0;
   const BGM_LEVEL = 0.45;
   const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
-  const save = () => { try { localStorage.setItem('game_audio', JSON.stringify(S)); } catch(e){} };
+  const save = () => { try { localStorage.setItem('pog_audio', JSON.stringify(S)); } catch(e){} };
   function init(){
     if (ctx) return true;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
@@ -456,7 +456,7 @@ const SND = (() => {
   }
   function unlock(){
     if (!init()) return; batPrime();
-    if (ctx.state !== 'running') ctx.resume().then(() => { if (want !== cur) bgm(want); }, () => {});
+    if (ctx.state !== 'running') ctx.resume().then(() => { if (want !== cur) bgm(want); else { lobSync(); batSync(); } }, () => {});
     else if (want !== cur) bgm(want); else { lobSync(); batSync(); }
   }
   function env(g, t, dur, v, o){
@@ -530,7 +530,7 @@ const SND = (() => {
      head·tail = 곡 앞뒤에서 건너뛸 시간(초): 조용한 끝부분 전에 겹쳐서 처음으로 돌아감. 파일이 없으면 앞 단계 곡, 하나도 없으면 합성 음악 */
   const LIST = [['초반1', '초반2'], ['중반1', '중반2', '중반3', '중반4'], ['후반1'], ['후반2']];
   const BAT = [['초반1', 1.13, 0, .5], ['초반2', 1.05, .1, .6], ['중반1', 1.1, 0, .5], ['중반2', 1.1, 0, .3], ['중반3', 1.06, 0, .5], ['중반4', 1.06, .35, .9], ['후반1', 1.08, .35, 2.6], ['후반2', 1.02, .15, 1.1]].map(([n, gain, head, tail]) => ({ n, src: [n, n.normalize('NFD')].map(q => encodeURI(q + '.mp3')), gain, head, tail, i: 0, bad: false }));
-  const BT = { stage: 1, no: 0, adv: 0, key: null, act: null, V: null, id: 0, synth: false, primed: false };
+  const BT = { stage: 1, no: 0, adv: 0, key: null, act: null, V: null, id: 0, synth: false, primed: false, dead: 0 };
   const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
   function batInit(){ if (BT.V) return; BT.V = [0, 1].map(() => { const el = new Audio(); el.preload = 'auto'; let g = null; if (location.protocol !== 'file:'){ g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(el).connect(g); g.connect(bgmBus); } return { el, g, id: 0, song: null, url: '', off: 0 }; }); setInterval(batLoop, 200); }
   /* 아이폰: 화면을 누른 순간에 한 번 재생해 둔 플레이어만 나중에 저절로 곡을 바꿀 수 있음 */
@@ -551,7 +551,8 @@ const SND = (() => {
       const p = el.play(); if (p) p.then(() => { if (v.id !== id) return; if (BT.act != null && BT.act !== n){ const o = BT.V[BT.act]; o.id = -1; batOff(o, tc); setTimeout(() => { const x = BAT[batPick(Math.min(4, BT.stage + 1))]; if (o.id === -1 && BT.id === id && x){ o.url = x.src[x.i]; o.el.src = o.url; } }, tc * 5000 + 300); } BT.act = n; batVol(v, q.gain, tc); }, e => { if (v.id === id && e.name === 'NotAllowedError') BT.key = null; }); };
     el.loop = true; el.onerror = () => { if (v.id !== id) return; v.url = ''; if (++q.i < q.src.length) load(); else { q.bad = true; BT.key = null; batSync(); } }; load();
   }
-  function batLoop(){ if (BT.act == null || cur !== 'war') return; const v = BT.V[BT.act], q = v.song; if (v.id === BT.id && !v.el.paused && v.el.duration > 10 && v.el.currentTime > v.el.duration - q.tail - .25){ BT.adv++; BT.key = null; batSync(.1); } }
+  /* 재생이 막히거나 멈춰 있으면 3초마다 다시 시도 */
+  function batLoop(){ if (cur !== 'war') return; if (S.bgm && !BT.synth && ctx.state === 'running' && !BT.V.some(v => v.id === BT.id && !v.el.paused)){ if (++BT.dead > 15){ BT.dead = 0; BT.key = null; batSync(); return; } } else BT.dead = 0; if (BT.act == null) return; const v = BT.V[BT.act], q = v.song; if (v.id === BT.id && !v.el.paused && v.el.duration > 10 && v.el.currentTime > v.el.duration - q.tail - .25){ BT.adv++; BT.key = null; batSync(.1); } }
   function stage(n, no){ no = Math.max(0, (no || 1) - 1); if (n === BT.stage && no === BT.no) return; BT.stage = n; BT.no = no; BT.adv = 0; batSync(); }   /* no = 몇 번째 판인지 */
   function sched(){
     if (!ctx || !cur || !TR[cur] || (cur === 'camp' && !LOB.bad) || (cur === 'war' && !BT.synth)) return;
@@ -1703,7 +1704,7 @@ function screenLobby(){
     ${T ? `<div class="spec">${tcv(T.id, 'big')}<div><h3>${T.n} <em class="ty ty-${T.ty}">${ARMOR[T.ty]}</em></h3><p>${T.tip}</p>${bar('체력', (T.hp + (T.sh || 0)) / 1150, T.sh ? T.hp + '+' + T.sh : T.hp)}${bar('이동', T.mv / 115, T.mv)}<div class="stat"><span>각도</span><b>${T.a[0]}°~${T.a[1]}°</b><span>${ATK[T.at][0]} 공격: ${ATK[T.at][1]}에 강함</span></div></div><ol>${T.s.map((s, i) => `<li><canvas data-wp="${T.id}:${i}" width="336" height="184"></canvas><div><h4><em>${['1번', '2번', '필살'][i]}</em>${s.n}</h4><p>${s.t}</p><p class="use">${TIPS[T.id][i]}</p>${nums(s, T)}</div></li>`).join('')}</ol></div>` : `<div class="spec rnd"><div><h3>랜덤</h3><p>시작할 때 아무 탱크나 골라 드려요. 아주 가끔, 고를 수 없는 <b>히든 탱크</b>가 나타나요!</p></div><div class="hid">${HIDDEN.map(h => `<div>${tcv(h.id, 'big sil')}<b>${h.odds * 100}%</b><span>${h.s[2].n}의 주인</span></div>`).join('')}</div></div>`}`
   : `<p class="hint">${SLOTS}칸까지 챙길 수 있어요. 한 차례에 하나씩, 한 번 쓰면 없어져요. 지금 ${used}칸 사용 중</p><div class="pack">${ME.items.map((k, i) => `<button type="button" data-rm="${i}" class="sl${ITEMS[k].sl}" title="빼기">${icon(k)}<b>×</b></button>`).join('')}${'<i></i>'.repeat(SLOTS - used)}</div><div class="ilist">${Object.keys(ITEMS).map(k => `<button type="button" data-add="${k}" class="${used + ITEMS[k].sl > SLOTS ? 'full' : ''}">${icon(k)}<span><b>${ITEMS[k].n}</b>${ITEMS[k].t}<i class="use">${ITEMS[k].u}</i></span><small>${ITEMS[k].sl}칸<br>딜레이 +${ITEMS[k].dl}</small></button>`).join('')}</div>`;
   const why = host ? whyNot() : '';
-  const sc = ui.scrollTop; ui.innerHTML = `<main class="lobby"><header>${LOGO}<div class="who">${badge(ME.xp)}<b>${esc(me.name || '')}</b><span class="gold">경험치 ${ME.xp}</span><button type="button" class="s" data-snd>소리</button><button type="button" class="s" data-help>게임 방법</button><button type="button" class="s" data-out>나가기</button></div></header>
+  const sc = ui.scrollTop; ui.innerHTML = `<main class="lobby"><header>${LOGO}<div class="who">${badge(ME.xp)}<b>${esc(me.name || '')}</b><span class="gold">경험치 ${ME.xp}</span><button type="button" class="s" data-snd>${SND.S.bgm && SND.S.vol > 0 ? '소리' : '음악 꺼짐'}</button><button type="button" class="s" data-help>게임 방법</button><button type="button" class="s" data-out>나가기</button></div></header>
   <section class="tin room">${host && !L.solo ? `<div class="inv"><div class="qr" id="qr"></div><div><span>방 코드</span><strong>${esc(L.code)}</strong><button type="button" class="s" data-copy="${esc(url)}">초대 링크 복사</button></div></div>` : L.solo ? '<h2>혼자 연습</h2>' : `<h2>방 ${esc(P.code)}</h2>`}
     ${ffa ? `<div class="teams one"><div class="team"><h3>개인전 <small>${inG.length}명</small></h3><ul>${inG.map(row).join('') || '<li class="none">비어 있어요</li>'}</ul></div></div>` : `<div class="teams">${col(0)}${col(1)}</div>`}
     ${spect.length ? `<p class="hint">관전: ${spect.map(p => esc(p.name)).join(', ')}</p>` : ''}
@@ -1734,9 +1735,10 @@ function showResult(d){
 /* 팝업: 소리, 방법 */
 function pop(h){ const p = $('pop'); p.hidden = !h; p.innerHTML = h ? `<div class="tin">${h}<button type="button" class="go" data-x>닫기</button></div>` : ''; }
 $('pop').addEventListener('click', e => { if (e.target === $('pop') || e.target.closest('[data-x]')) pop(''); });
-function sndMenu(){ const S = SND.S; pop(`<h2>소리</h2><div class="acts"><button type="button" class="s" id="s-b">배경음악 ${S.bgm ? '켜짐' : '꺼짐'}</button><button type="button" class="s" id="s-s">효과음 ${S.sfx ? '켜짐' : '꺼짐'}</button></div><label>크기<input type="range" id="s-v" min="0" max="1" step=".05" value="${S.vol}"></label>`); $('s-b').onclick = () => { SND.setBgm(!S.bgm); sndMenu(); }; $('s-s').onclick = () => { SND.setSfx(!S.sfx); sndMenu(); }; $('s-v').oninput = e => SND.setVol(+e.target.value); }
+const sndLabel = () => document.querySelectorAll('#g-snd,[data-snd]').forEach(b => b.textContent = SND.S.bgm && SND.S.vol > 0 ? '소리' : '음악 꺼짐');
+function sndMenu(){ const S = SND.S; sndLabel(); pop(`<h2>소리</h2><div class="acts"><button type="button" class="s" id="s-b">배경음악 ${S.bgm ? '켜짐' : '꺼짐'}</button><button type="button" class="s" id="s-s">효과음 ${S.sfx ? '켜짐' : '꺼짐'}</button></div><label>크기<input type="range" id="s-v" min="0" max="1" step=".05" value="${S.vol}"></label>`); $('s-b').onclick = () => { SND.setBgm(!S.bgm); sndMenu(); }; $('s-s').onclick = () => { SND.setSfx(!S.sfx); sndMenu(); }; $('s-v').oninput = e => { SND.setVol(+e.target.value); sndLabel(); }; }
 function helpMenu(){ pop(`<h2>게임 방법</h2><ul class="help"><li><b>쏘기</b>${TOUCH ? '왼쪽 방향 패드의 ◀ ▶로 움직이고 ▲ ▼로 각도를 맞춘 뒤, 발사 버튼을 누르고 있다가 원하는 세기에서 놓아요. 화면을 끌면 둘러보고, 두 손가락으로 확대해요.' : '← →로 움직이고 ↑ ↓로 각도를 맞춘 뒤, 스페이스를 누르고 있다가 원하는 세기에서 놓아요. 무기는 1 2 3, 아이템은 Q~Y 키.'}</li><li><b>기다리는 동안</b>${TOUCH ? '▲ ▼' : '↑ ↓'}로 각도를 미리 맞춰 두면 내 차례에 그대로 이어져요. ${TOUCH ? '◀ ▶' : '← →'}를 누르면 방향을 바꾸며 제자리에서 움직이는 모션만 나와요.</li><li><b>채팅</b>${TOUCH ? '왼쪽 채팅 버튼으로 열고, 바깥을 누르면 닫혀요.' : '엔터를 누르면 열리고, 다시 누르면 닫혀요.'}</li><li><b>딜레이</b>순서는 돌아가며 오지 않아요. 센 무기, 아이템, 오래 끈 시간만큼 딜레이가 쌓이고, 딜레이가 가장 낮은 탱크가 다음에 쏴요. 오른쪽 위 목록에서 미리 볼 수 있어요.</li><li><b>목표 세기 표시</b>게이지 바를 ${TOUCH ? '누르거나 끌면' : '클릭하거나 끌면'} 청록색 표시가 생겨요. 세기가 거기 닿는 순간 소리와 빛으로 알려 줘요. 흰 선은 지난번에 쏜 세기예요.</li><li><b>바람</b>화살표 방향으로 포탄이 밀려요. 숫자가 클수록 세요.</li><li><b>날씨</b>회오리는 포탄을 빙글 돌린 뒤 내보내고, 태양포는 포탄이 터진 곳마다 광선을 쏴요.</li><li><b>효과 기둥</b>포탄이 지나가면 효과가 묻어서 날아가요. 파워업은 피해 30% 증가, 번개는 터질 때 번개 추가, 서리는 맞은 적 얼리기, 거대화는 폭발 범위 40% 증가예요.</li><li><b>바닥으로 떨구기</b>땅은 파여요. 발밑을 다 파내면 체력이 많아도 떨어져서 끝나요.</li><li><b>하늘 지원</b>탈락하면 하늘에서 망치나 구급 낙하산을 떨어뜨릴 수 있어요. 떨어질 자리만 고르면 되고, 바람에만 밀려요. 구급 낙하산은 같은 팀만 회복시켜요.</li><li><b>히든 탱크</b>랜덤을 고르면 10% 확률로 화룡이, 5% 확률로 강철기사가 나와요.</li><li><b>필살기</b>처음엔 두 차례 뒤, 쓰고 나면 네 차례 뒤에 다시 차요.</li><li><b>상성</b>폭발은 생물, 충격은 방어막, 광선은 기계에 15% 더 아파요.</li></ul>`); }
-$('g-snd').onclick = sndMenu; $('g-help').onclick = helpMenu; $('g-out').onclick = () => { if (C.host && C.g && confirm('이 판을 끝내고 대기실로 갈까요?')) toLobby(); else if (!C.host) leave(); };
+$('g-snd').onclick = sndMenu; sndLabel(); $('g-help').onclick = helpMenu; $('g-out').onclick = () => { if (C.host && C.g && confirm('이 판을 끝내고 대기실로 갈까요?')) toLobby(); else if (!C.host) leave(); };
 
 /* 시작 */
 addEventListener('load', () => { R.size(); }); R.size();
