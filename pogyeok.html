@@ -428,7 +428,7 @@ const IC = {
 const icon = (k, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 40 40" fill="none" stroke="#1c2326" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg>`;
 </script><script>
 /* ============================================================
-   사운드 엔진 — 대기실 음악은 mp3 파일, 나머지는 Web Audio로 직접 합성
+   사운드 엔진 — 대기실·전투 음악은 mp3 파일, 나머지는 Web Audio로 직접 합성
    ============================================================ */
 const SND = (() => {
   const S = Object.assign({ bgm: true, sfx: true, vol: 0.6, phone: false },
@@ -455,9 +455,9 @@ const SND = (() => {
     return true;
   }
   function unlock(){
-    if (!init()) return;
+    if (!init()) return; batPrime();
     if (ctx.state !== 'running') ctx.resume().then(() => { if (want !== cur) bgm(want); }, () => {});
-    else if (want !== cur) bgm(want); else lobSync();
+    else if (want !== cur) bgm(want); else { lobSync(); batSync(); }
   }
   function env(g, t, dur, v, o){
     const a = o.a || 0.004;
@@ -525,8 +525,36 @@ const SND = (() => {
     const e = LOB.el; clearTimeout(LOB.off); if (LOB.g) LOB.g.gain.setTargetAtTime(want ? LOB.gain : 0, c.currentTime, want ? .3 : .12); else e.volume = want ? Math.min(1, LOB.gain * BGM_LEVEL * S.vol) : 0;
     if (want){ if (e.paused){ if (LOB.i === 0 || e.readyState) try { if (LOB.reset) e.currentTime = 0; } catch(_){} LOB.reset = false; const p = e.play(); if (p) p.catch(() => {}); } } else LOB.off = setTimeout(() => e.pause(), 500);
   }
+  /* 전투 음악: 판이 진행될수록 1 → 4단계로 넘어감 (단계는 아래 musicStage에서 정함). 파일은 HTML과 같은 폴더에 둠.
+     한 단계에 곡이 여러 개면 판마다 다른 곡으로 시작하고, 곡이 끝나면 다음 번호로 이어짐. 곡을 더 넣으려면 LIST와 BAT에 같은 이름으로 추가.
+     head·tail = 곡 앞뒤에서 건너뛸 시간(초): 조용한 끝부분 전에 겹쳐서 처음으로 돌아감. 파일이 없으면 앞 단계 곡, 하나도 없으면 합성 음악 */
+  const LIST = [['초반1', '초반2'], ['중반1', '중반2', '중반3', '중반4'], ['후반1'], ['후반2']];
+  const BAT = [['초반1', 1.13, 0, .5], ['초반2', 1.05, .1, .6], ['중반1', 1.1, 0, .5], ['중반2', 1.1, 0, .3], ['중반3', 1.06, 0, .5], ['중반4', 1.06, .35, .9], ['후반1', 1.08, .35, 2.6], ['후반2', 1.02, .15, 1.1]].map(([n, gain, head, tail]) => ({ n, src: [n, n.normalize('NFD')].map(q => encodeURI(q + '.mp3')), gain, head, tail, i: 0, bad: false }));
+  const BT = { stage: 1, no: 0, adv: 0, key: null, act: null, V: null, id: 0, synth: false, primed: false };
+  const SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+  function batInit(){ if (BT.V) return; BT.V = [0, 1].map(() => { const el = new Audio(); el.preload = 'auto'; let g = null; if (location.protocol !== 'file:'){ g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(el).connect(g); g.connect(bgmBus); } return { el, g, id: 0, song: null, url: '', off: 0 }; }); setInterval(batLoop, 200); }
+  /* 아이폰: 화면을 누른 순간에 한 번 재생해 둔 플레이어만 나중에 저절로 곡을 바꿀 수 있음 */
+  function batPrime(){ if (!ctx || BT.primed) return; batInit(); for (const v of BT.V) if (!v.id){ v.el.src = SIL; const p = v.el.play(); if (p) p.then(() => { BT.primed = true; if (!v.id) v.el.pause(); }, () => {}); } }
+  const batVol = (v, x, tc) => { if (v.g) v.g.gain.setTargetAtTime(x, ctx.currentTime, tc); else v.el.volume = clamp(x * BGM_LEVEL * S.vol, 0, 1); };
+  const batOff = (v, tc) => { batVol(v, 0, tc); clearTimeout(v.off); v.off = setTimeout(() => v.el.pause(), tc * 5000); };
+  /* 지금 단계에서 틀 곡 번호. 이 단계 파일이 모두 없으면 앞 단계, 그것도 없으면 있는 곡 아무거나 */
+  const batPick = st => { for (let p = st - 1; p >= 0; p--){ const L = LIST[p].map(n => BAT.findIndex(q => q.n === n)).filter(i => i >= 0 && !BAT[i].bad); if (L.length) return L[(BT.no + (st === BT.stage ? BT.adv : 0)) % L.length]; } return BAT.findIndex(q => !q.bad); };
+  function batSync(tc){
+    if (!ctx || ctx.state !== 'running') return; if (cur !== 'war' || !S.bgm){ BT.synth = false; if (BT.key != null){ BT.key = null; BT.act = null; BT.id++; for (const v of BT.V){ v.id = -1; batOff(v, .12); } } return; }
+    const k = batPick(BT.stage); BT.synth = k < 0; if (k >= 0 && BT.key !== k) batGo(k, tc || (BT.act == null ? .15 : .5));
+  }
+  /* 새 곡이 실제로 나오기 시작하면 그때 앞 곡과 겹쳐서 바꿈 (불러오는 동안 끊기지 않게) */
+  function batGo(k, tc){
+    batInit(); const n = BT.act === 0 ? 1 : 0, v = BT.V[n], q = BAT[k], id = ++BT.id, el = v.el; BT.key = k; v.id = id; v.song = q; clearTimeout(v.off); if (v.g){ v.g.gain.cancelScheduledValues(ctx.currentTime); v.g.gain.setValueAtTime(0, ctx.currentTime); } else el.volume = 0;
+    const seek = () => { try { el.currentTime = q.head; } catch(_){} };
+    const load = () => { const u = q.src[q.i]; if (v.url !== u || el.error){ v.url = u; el.src = u; } if (el.readyState) seek(); else el.onloadedmetadata = () => { if (v.id === id) seek(); };
+      const p = el.play(); if (p) p.then(() => { if (v.id !== id) return; if (BT.act != null && BT.act !== n){ const o = BT.V[BT.act]; o.id = -1; batOff(o, tc); setTimeout(() => { const x = BAT[batPick(Math.min(4, BT.stage + 1))]; if (o.id === -1 && BT.id === id && x){ o.url = x.src[x.i]; o.el.src = o.url; } }, tc * 5000 + 300); } BT.act = n; batVol(v, q.gain, tc); }, e => { if (v.id === id && e.name === 'NotAllowedError') BT.key = null; }); };
+    el.loop = true; el.onerror = () => { if (v.id !== id) return; v.url = ''; if (++q.i < q.src.length) load(); else { q.bad = true; BT.key = null; batSync(); } }; load();
+  }
+  function batLoop(){ if (BT.act == null || cur !== 'war') return; const v = BT.V[BT.act], q = v.song; if (v.id === BT.id && !v.el.paused && v.el.duration > 10 && v.el.currentTime > v.el.duration - q.tail - .25){ BT.adv++; BT.key = null; batSync(.1); } }
+  function stage(n, no){ no = Math.max(0, (no || 1) - 1); if (n === BT.stage && no === BT.no) return; BT.stage = n; BT.no = no; BT.adv = 0; batSync(); }   /* no = 몇 번째 판인지 */
   function sched(){
-    if (!ctx || !cur || !TR[cur] || (cur === 'camp' && !LOB.bad)) return;
+    if (!ctx || !cur || !TR[cur] || (cur === 'camp' && !LOB.bad) || (cur === 'war' && !BT.synth)) return;
     const tr = TR[cur], sd = 60 / tr.bpm / tr.div;
     if (nextT < ctx.currentTime - 0.5) nextT = ctx.currentTime + 0.05;
     while (nextT < ctx.currentTime + 0.2){ try { tr.play(step, nextT, sd); } catch(e){} nextT += sd; step++; }
@@ -536,7 +564,7 @@ const SND = (() => {
     if (!ctx) return;
     if (ctx.state !== 'running'){ ctx.resume().then(() => { if (ctx.state === 'running' && want !== cur) bgm(want); }, () => {}); return; }
     if (want === cur) return;
-    cur = want; step = 0; nextT = ctx.currentTime + 0.15; if (cur === 'camp') LOB.reset = true; lobSync();
+    cur = want; step = 0; nextT = ctx.currentTime + 0.15; if (cur === 'camp') LOB.reset = true; lobSync(); batSync();
     const now = ctx.currentTime;
     bgmBus.gain.cancelScheduledValues(now);
     bgmBus.gain.setValueAtTime(0.0001, now);
@@ -612,13 +640,13 @@ chg(t, k){ chgStop(); /* 탱크마다 다른 기 모으는 소리: [파형, 시�
     if (!ctx || ctx.state !== 'running' || !FX[name]) return;
     FX[name](ctx.currentTime + 0.02, arg);
   }
-  function setBgm(v){ S.bgm = v; save(); lobSync(); if (ctx){ bgmBus.gain.cancelScheduledValues(ctx.currentTime); bgmBus.gain.setTargetAtTime(v ? BGM_LEVEL : 0, ctx.currentTime, 0.2); } }
+  function setBgm(v){ S.bgm = v; save(); lobSync(); batSync(); if (ctx){ bgmBus.gain.cancelScheduledValues(ctx.currentTime); bgmBus.gain.setTargetAtTime(v ? BGM_LEVEL : 0, ctx.currentTime, 0.2); } }
   function setSfx(v){ S.sfx = v; save(); if (ctx) sfxBus.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05); }
-  function setVol(v){ S.vol = v; save(); lobSync(); if (ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
+  function setVol(v){ S.vol = v; save(); lobSync(); if (BT.act != null && !BT.V[BT.act].g) batVol(BT.V[BT.act], BT.V[BT.act].song.gain); if (ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
   function setPhone(v){ S.phone = v; save(); }
-  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('pointerdown', unlock, true); document.addEventListener('click', unlock, true);
   document.addEventListener('keydown', unlock, true);
-  return { S, chgStop, unlock, bgm, sfx, setBgm, setSfx, setVol, setPhone };
+  return { S, chgStop, unlock, bgm, stage, sfx, setBgm, setSfx, setVol, setPhone };
 })();
 </script><script>
 'use strict';
@@ -1370,6 +1398,17 @@ const saveMe = () => { try { localStorage.setItem('pogyeok_me', JSON.stringify(M
 const colOf = u => C.g && C.g.mode === 'ffa' ? FFAC[u.seat % 8] : TEAMC[u.team];
 const unit = id => C.g && C.g.units.find(u => u.id === id);
 const mine = () => C.g && C.g.units.find(u => u.pid === C.me);
+/* 전투 음악 단계 1~4: '남은 탱크'와 '지난 턴' 중 더 많이 진행된 쪽을 따르고, 한 번 올라가면 내려가지 않음. 화면마다 같은 값이 나와서 모두 같은 곡을 들음
+   ROUND = 탱크 한 대당 평균 몇 번 쏘았을 때 2·3·4단계가 되는지 */
+const ROUND = [2, 4.5, 7];
+function musicStage(g){
+  const U = g.units, n = U.length, tag = g.mode === 'tag', score = g.mode === 'score', left = u => (u.dead ? 0 : 1) + (tag && u.alt && u.alt.hp > 0 ? 1 : 0), sum = a => a.reduce((x, u) => x + left(u), 0); let k = 1; ROUND.forEach((q, i) => { if (g.tno >= q * n) k = i + 2; });
+  const up = q => { k = Math.max(k, q); }, all = sum(U);
+  if (g.mode === 'ffa'){ if (all < n) up(2); if (n - all >= (n - 1) / 2) up(3); if (all <= 2 && n > 2) up(4); }
+  else { [0, 1].forEach(t => { const T = U.filter(u => u.team === t), full = score ? Math.max(...[0, 1].map(q => U.filter(u => u.team === q).length)) + 1 : T.length * (tag ? 2 : 1), now = score ? g.lives[t] : sum(T); if (now < full) up(2); if (full > 2 && now <= full / 2) up(3); if (now <= 1 && full > (score ? 2 : 3)) up(4); }); if (!score && all <= 2 && n * (tag ? 2 : 1) > 2) up(4); }
+  if (n === 2 && !tag && !score){ const h = Math.min(...U.map(u => (u.hp + u.sh) / (u.mx + u.mxs))); if (h < .7) up(2); if (h < .5) up(3); if (h < .25) up(4); }   /* 1대1은 줄어들 탱크가 없으니 남은 체력으로 */
+  return g.ms = Math.max(g.ms || 1, k);
+}
 const myTurn = () => { const u = mine(); return !!(u && C.g.phase === 'aim' && C.g.turn === u.id && !A.fired); };
 /* 기다리는 중: 미리 조준하고 제자리 모션을 할 수 있는 상태 */
 const waiting = () => { const u = mine(), g = C.g; return !!(u && !u.dead && g.phase !== 'end' && !(g.phase === 'aim' && g.turn === u.id) && !(C.shot && C.shot.d.by === u.id)); };
@@ -1403,7 +1442,7 @@ function clientMsg(d){
     case 'lob': C.lob = d; if (C.screen !== 'game') screenLobby(); else if (C.res) showResult(C.res); break;
     case 'home': C.g = null; C.shot = null; C.res = null; screenLobby(); break;
     case 'game': C.g = { n: d.n, map: d.map, seed: d.seed, mode: d.mode, cfg: d.cfg, time: d.time }; C.shot = null; C.res = null; takeSnap(d); { const q = mine(); if (q) A.ang = q.a; A.f = null; A.wd = 0; A.kd = {}; } R.load(d.map, d.seed, d.cr); screenGame(); if (d.phase === 'intro'){ const hd = C.g.units.filter(u => HIDDEN.some(h => h.id === u.tank)); if (hd.length){ banner('히든 탱크 등장!', hd.map(u => u.name + ': ' + TK[u.tank].n).join(', '), 2500, 1); SND.sfx('fanfare'); } else { banner(MAPS[d.map].n, MODES[d.mode][0], 2300); SND.sfx('start'); } } else onTurn(true); break;
-    case 'turn': if (g){ finishShot(); takeSnap(d); onTurn(); } break;
+    case 'turn': if (g){ finishShot(); takeSnap(d); SND.stage(musicStage(g), g.n); onTurn(); } break;
     case 'pos': { const u = unit(d.id); if (u){ if (u.px !== d.x) u.moving = now() + 160; u.px = d.x; u.py = d.y; u.f = d.f; u.tl = d.tl; if (u.id === g.turn) g.mg = d.mg; } break; }
     case 'aim': { const u = unit(d.id); if (u){ u.a = d.a; if (d.c && !u.chg && g.phase === 'aim') SND.sfx('chg', u.tank); if (!d.c && u.chg) SND.chgStop(); u.chg = d.c ? u.chg || now() : 0; } break; }
     case 'pre': { const u = unit(d.id); if (u){ u.a = d.a; u.f = d.f; u.wd = d.d; } break; }
@@ -1683,7 +1722,7 @@ ui.addEventListener('click', e => {
   else if (!C.host) return; else if (d.c){ H.cfg[d.c] = JSON.parse(d.v); lob(); } else if (d.kick){ const p = hp(+d.kick); if (p && (p.bot || confirm(p.name + '님을 내보낼까요?'))) kick(p.id); } else if (d.tm){ const p = hp(+d.tm); if (p){ p.team ^= 1; lob(); } } else if ('bot' in d){ addBot(); lob(); } else if ('mix' in d){ shuffle(H.ps.filter(p => p.play)).forEach((p, i) => p.team = i & 1); lob(); } else if ('start' in d) hostStart();
 });
 function leave(){ if (!confirm(C.host && !H.solo ? '방을 닫고 나갈까요? 모두 연결이 끊겨요.' : '나갈까요?')) return; onbeforeunload = null; if (C.host && !H.solo) try { localStorage.removeItem(ROOM_KEY); } catch(e){} store.del('pog_room'); location.href = location.pathname; }
-function screenGame(){ setS('game'); ui.innerHTML = ''; $('res').hidden = true; pop(''); tip(); mark(null); C.toldSky = 0; K.sent = false; K.x = null; $('sky').hidden = true; A.last = null; A.si = 0; conDirty = true; $('shots').dataset.k = ''; R.userZ = 1; R.cam.x = W / 2; R.cam.y = 560; R.size(); conDraw(); R.size(); SND.bgm('war'); if (TOUCH && innerHeight > innerWidth && !C.toldRot){ C.toldRot = 1; toast('휴대폰을 가로로 돌리면 더 넓게 볼 수 있어요'); } try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch(e){} }
+function screenGame(){ setS('game'); ui.innerHTML = ''; $('res').hidden = true; pop(''); tip(); mark(null); C.toldSky = 0; K.sent = false; K.x = null; $('sky').hidden = true; A.last = null; A.si = 0; conDirty = true; $('shots').dataset.k = ''; R.userZ = 1; R.cam.x = W / 2; R.cam.y = 560; R.size(); conDraw(); R.size(); SND.stage(musicStage(C.g), C.g.n); SND.bgm('war'); if (TOUCH && innerHeight > innerWidth && !C.toldRot){ C.toldRot = 1; toast('휴대폰을 가로로 돌리면 더 넓게 볼 수 있어요'); } try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch(e){} }
 
 /* 결과 */
 let paid = ''; function reward(d){ const r = d.rows.find(q => q.pid === C.me), key = C.lob.code + ':' + d.n; if (!r || paid === key || store.get('pog_paid') === key && !H.solo) return; paid = key; store.set('pog_paid', key); const a = rankOf(ME.xp); ME.xp += r.gold; saveMe(); d.up = rankOf(ME.xp) > a; if (!C.host || H.solo) prof({}); else prof({}); }
