@@ -313,7 +313,7 @@ body[data-time=night]{background-image:radial-gradient(1px 1px at 12% 18%,#fff8 
 <div id="app"></div>
 <script>
 /* ============================================================
-   사운드 엔진 — 낮·밤 배경음악은 mp3 파일, 나머지 음악과 효과음은 Web Audio로 직접 합성합니다.
+   사운드 엔진 — 대기실·낮·밤 배경음악은 mp3 파일, 나머지 음악과 효과음은 Web Audio로 직접 합성합니다.
    mp3는 이 HTML과 같은 폴더에 두세요 (파일 이름의 대소문자까지 같아야 함).
    파일을 찾지 못하면 자동으로 합성 음악이 대신 나옵니다.
    ============================================================ */
@@ -455,9 +455,10 @@ const SND = (() => {
     }}
   };
 
-  /* ---------------- 배경음악 파일 (낮·밤) ---------------- */
+  /* ---------------- 배경음악 파일 (대기실·낮·밤) ---------------- */
   // gain: 곡별 음량 보정 (0~1). 음악이 크거나 작으면 이 값만 바꾸세요.
   const FILES = {
+    waltz: { src: ["Midnight_Ticking.mp3", "Midnight Ticking.mp3"], gain: 0.9 },   // 대기실
     day:   { src: ["Agent's Walk.mp3", "Agents_Walk.mp3"], gain: 0.8 },
     night: { src: ["Countdown to Breach.mp3", "Countdown_to_Breach.mp3"], gain: 1 }
   };
@@ -1106,7 +1107,7 @@ function playerAudio(s){
 }
 function buildHostSkeleton(){
   H.built = true; H.mainKey = '';
-  SND.preload();   // 낮·밤 음악은 진행자 화면에서만 불러옴
+  SND.preload();   // 배경음악 파일은 진행자 화면에서만 불러옴
   app.innerHTML = `<div id="h-root">
     <header class="topbar">
       <div class="brand" style="color:var(--accent)">${ico('mafia')}<span style="color:var(--text)">마피아 게임</span> <span class="tag">진행자</span></div>
