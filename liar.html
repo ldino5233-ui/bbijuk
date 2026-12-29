@@ -275,8 +275,9 @@ body{background-color:var(--bg);
 <div id="app"></div>
 <script>
 /* ============================================================
-   사운드 엔진 — 음원 파일 없이 Web Audio로 배경음악·효과음을 직접 합성합니다.
-   (저작권 걱정 없음, 추가 파일 없음)
+   사운드 엔진 — 대기실·증언·토론 배경음악은 mp3 파일, 나머지 음악과 효과음은 Web Audio로 직접 합성합니다.
+   mp3는 이 HTML과 같은 폴더에 두세요 (파일 이름의 대소문자까지 같아야 함).
+   파일을 찾지 못하면 자동으로 합성 음악이 대신 나옵니다.
    ============================================================ */
 const SND = (() => {
   const S = Object.assign({ bgm: true, sfx: true, vol: 0.6, phone: false },
@@ -308,6 +309,7 @@ const SND = (() => {
     if (!init()) return;
     if (ctx.state !== 'running') ctx.resume().then(() => { if (want !== cur) bgm(want); }, () => {});
     else if (want !== cur) bgm(want);
+    if (cur && fileOk(cur) && fileEl(cur).paused) playFile(cur);   // 자동재생이 막혔던 경우 다시 시도
   }
   function env(g, t, dur, v, o){
     const a = o.a || 0.005;
@@ -414,8 +416,49 @@ const SND = (() => {
       if (chance(0.05)){ tone(B(), 2600, t, 0.08, { to: 3600, vol: 0.02 }); tone(B(), 3000, t + 0.12, 0.08, { to: 3800, vol: 0.02 }); }
     }}
   };
+
+  /* ---------------- 배경음악 파일 (대기실·증언·토론) ---------------- */
+  // 곡을 서로 바꾸려면 src의 파일 이름만 맞바꾸세요.
+  // gain: 곡별 음량 보정 (0~1). 음악이 크거나 작으면 이 값만 바꾸세요.
+  const FILES = {
+    jazz:  { src: 'Red_Herring_Groove.mp3', gain: 0.9 },    // 대기실
+    think: { src: 'Board_Game_Whispers.mp3', gain: 0.7 },   // 증언 (한 명씩 설명)
+    tense: { src: 'The_Sneaky_Heist.mp3', gain: 0.8 }       // 자유 토론
+  };
+  let fadeTimer = null;
+  const fileOk = n => !!FILES[n] && !FILES[n].bad;
+  function fileEl(n){
+    const f = FILES[n];
+    if (!f.el){
+      f.lvl = 0; f.el = new Audio(); f.el.loop = true; f.el.preload = 'auto'; f.el.volume = 0;
+      f.el.onerror = () => { f.bad = true; if (cur === n){ step = 0; nextT = ctx.currentTime + 0.05; } };   // 합성 음악으로 대체
+      f.el.src = f.src;
+    }
+    return f.el;
+  }
+  function preload(){ Object.keys(FILES).forEach(fileEl); }
+  function playFile(n){ const p = fileEl(n).play(); if (p) p.catch(() => {}); }
+  // 곡이 바뀔 때 부드럽게 줄이고 키움. 음량·ON/OFF 변경도 여기서 반영
+  function fadeFiles(){
+    if (fadeTimer) return;
+    let last = performance.now();
+    fadeTimer = setInterval(() => {
+      const now = performance.now(), d = (now - last) / 1000; last = now;
+      let busy = false;
+      Object.keys(FILES).forEach(n => {
+        const f = FILES[n]; if (!f.el) return;
+        const goal = n === cur && S.bgm ? 1 : 0;
+        f.lvl = goal > f.lvl ? Math.min(goal, f.lvl + d) : Math.max(goal, f.lvl - d);
+        f.el.volume = Math.min(1, f.lvl * f.gain * BGM_LEVEL * S.vol);
+        if (f.lvl !== goal) busy = true;
+        else if (n !== cur && !f.el.paused) f.el.pause();
+      });
+      if (!busy){ clearInterval(fadeTimer); fadeTimer = null; }
+    }, 40);
+  }
+
   function sched(){
-    if (!ctx || !cur || !TR[cur]) return;
+    if (!ctx || !cur || !TR[cur] || fileOk(cur)) return;
     const tr = TR[cur], sd = 60 / tr.bpm / tr.div;
     if (nextT < ctx.currentTime - 0.5) nextT = ctx.currentTime + 0.05;   // 탭이 잠시 멈췄다 돌아온 경우
     while (nextT < ctx.currentTime + 0.2){ try { tr.play(step, nextT, sd); } catch(e){} nextT += sd; step++; }
@@ -426,6 +469,8 @@ const SND = (() => {
     if (ctx.state !== 'running'){ ctx.resume().then(() => { if (ctx.state === 'running' && want !== cur) bgm(want); }, () => {}); return; }
     if (want === cur) return;
     cur = want; step = 0; nextT = ctx.currentTime + 0.15;
+    if (cur && fileOk(cur)){ const el = fileEl(cur); try { el.currentTime = 0; } catch(e){} playFile(cur); }
+    fadeFiles();
     const now = ctx.currentTime;
     bgmBus.gain.cancelScheduledValues(now);
     bgmBus.gain.setValueAtTime(0.0001, now);
@@ -468,15 +513,15 @@ const SND = (() => {
     if (!ctx || ctx.state !== 'running' || !FX[name]) return;
     FX[name](ctx.currentTime + 0.02 + (delay || 0));
   }
-  function setBgm(v){ S.bgm = v; save(); if (ctx){ bgmBus.gain.cancelScheduledValues(ctx.currentTime); bgmBus.gain.setTargetAtTime(v ? BGM_LEVEL : 0, ctx.currentTime, 0.2); } }
+  function setBgm(v){ S.bgm = v; save(); fadeFiles(); if (ctx){ bgmBus.gain.cancelScheduledValues(ctx.currentTime); bgmBus.gain.setTargetAtTime(v ? BGM_LEVEL : 0, ctx.currentTime, 0.2); } }
   function setSfx(v){ S.sfx = v; save(); if (ctx) sfxBus.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05); }
-  function setVol(v){ S.vol = v; save(); if (ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
+  function setVol(v){ S.vol = v; save(); fadeFiles(); if (ctx) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }
   function setPhone(v){ S.phone = v; save(); }
   // 효과음 여러 개를 1.1초 간격으로 차례로
   function cues(list){ (list || []).filter(Boolean).forEach((n, i) => sfx(n, i * 1.1)); }
   document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('keydown', unlock, true);
-  return { S, unlock, bgm, sfx, cues, setBgm, setSfx, setVol, setPhone };
+  return { S, unlock, preload, bgm, sfx, cues, setBgm, setSfx, setVol, setPhone };
 })();
 const pick_ = a => a[Math.floor(Math.random() * a.length)];
 </script>
@@ -970,6 +1015,7 @@ function playerAudio(s){
 }
 function buildHostSkeleton(){
   H.built = true; H.mainKey = '';
+  SND.preload();   // 배경음악 파일은 진행자 화면에서만 불러옴
   app.innerHTML = `<div id="h-root">
     <header class="topbar">
       <div class="brand"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12h44a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H30L18 54V44h-8a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" stroke="#f5c518" stroke-width="3.5"/><path d="M13 29h8l3-7 5 15 4-20 4 18 3-6h11" stroke="#ff5a3c" stroke-width="3"/></svg>라이어 게임 <span class="tag">진행자</span></div>
