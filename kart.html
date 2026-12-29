@@ -833,6 +833,7 @@ function onRace(d){
   C.race.me = mine ? C.race.ks[C.me] : null; C.follow = 'auto'; C.autoId = null; screenRace(); SND.music(true, 'race'); wake();
 }
 let wl = null; async function wake(){ try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch(e){} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.screen === 'race') wake(); });
 
 function feed(html){ const f = $('h-feed'); if (!f) return; const e = document.createElement('div'); e.innerHTML = html; f.appendChild(e); while (f.children.length > 4) f.firstChild.remove(); setTimeout(() => e.remove(), 3200); }
 let midT = 0; function mid(t, sub, ms){ const m = $('h-mid'); if (!m) return; m.innerHTML = t ? esc(t) + (sub ? `<small>${esc(sub)}</small>` : '') : ''; midT = ms ? now() + ms : 0; }
@@ -1048,9 +1049,9 @@ function screenHome(code, err){
   setScreen('home'); SND.music(true);
   ui.innerHTML = `<div class="home"><div><div class="htop"><a class="back" href="./">← 게임 목록</a>${sndBtn('bgm', 'mini')}</div><div class="title"><h1>보초왕레이싱</h1><p>동물 드라이버를 경주차에 태우고 야시장을 질주하세요. 드리프트로 부스터를 모으면 역전할 수 있어요. 최대 ${MAX}명.</p></div></div>
   <div class="row"><form class="tent" id="j-form"><label>방 코드<input type="text" id="j-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="예: K7M2Q" value="${esc(code || '')}"></label><label>닉네임<input type="text" id="j-name" maxlength="8" autocomplete="off" placeholder="최대 8자" value="${esc(store.get('kart_name') || '')}"></label><button class="btn go">입장하기</button><div class="err" id="j-err" role="alert">${esc(err || '')}</div></form>
-  <div class="tent stack" style="align-content:start"><button class="btn green" id="b-host">진행자로 방 만들기</button><button class="btn" id="b-solo">혼자 연습하기</button><p class="sub">방 만들기는 PC에서 하는 게 좋아요. 연습은 봇과 바로 달려요.</p></div></div></div>`;
+  <div class="tent stack" style="align-content:start">${!code && savedRoom() ? `<button class="btn go" id="b-resume">이전 방 이어하기 (${esc(savedRoom().code)})</button>` : ''}<button class="btn green" id="b-host">진행자로 방 만들기</button><button class="btn" id="b-solo">혼자 연습하기</button><p class="sub">방 만들기는 PC에서 하는 게 좋아요. 연습은 봇과 바로 달려요.</p></div></div></div>`;
   $('j-form').onsubmit = e => { e.preventDefault(); const c = $('j-code').value.trim().toUpperCase(), n = $('j-name').value.trim(); if (!/^[A-Z0-9]{5}$/.test(c)) return $('j-err').textContent = '방 코드 5자리를 입력하세요.'; if (!n) return $('j-err').textContent = '닉네임을 입력하세요.'; if (peerOk()) join(c, n); };
-  on('b-host', () => { if (peerOk()) hostStart(false); }); on('b-solo', () => hostStart(true));
+  on('b-resume', () => { const s = savedRoom(); if (s && peerOk()) hostStart(false, s); }); on('b-host', () => { if (peerOk()) hostStart(false); }); on('b-solo', () => hostStart(true));
 }
 function screenMsg(t, s, btn){ setScreen('msg'); ui.innerHTML = `<div class="modal"><div class="tent"><h2>${esc(t)}</h2><p class="sub" style="margin:8px 0 14px">${esc(s || '')}</p>${btn ? '<button class="btn" id="m-b">처음으로</button>' : ''}</div></div>`; on('m-b', () => { leave(); }); }
 const itemGuide = team => `<h3>아이템 한눈에 보기</h3><div class="ig">${Object.keys(ITEMS).filter(k => k !== 'share' || team).map(k => `<div><i style="background:${ICOL[k]}">${ICON[k]}</i><span><b>${ITEMS[k]}</b>${IDESC[k]}</span></div>`).join('')}</div>`;
@@ -1093,8 +1094,8 @@ function screenRace(){
   on('b-auto', () => C.follow = 'auto'); on('b-stop', () => hostEnd()); on('b-full', async () => { try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch(e){} }); if (me && TOUCH){ bindTouch(); on('b-menu', () => touchMenu($('t-menu').hidden)); stageFit(); }
 }
 function screenResult(d){
-  if (!C.race || C.race.demo){ C.race || startDemo(); } setScreen('result'); const top = d.res[0];
-  ui.innerHTML = `<div class="result"><div class="tent"><h2>${d.team ? (d.win ? TEAMN[d.win] + ' 승리!' : '무승부!') : esc(top ? top.name : '') + ' 우승!'}</h2><p class="sub">${esc(d.track)} · ${d.laps}바퀴</p>${d.team ? `<div class="score"><div style="background:${TEAMC.r}">홍팀 평균<b>${d.avg.r}</b></div><div style="background:${TEAMC.b}">청팀 평균<b>${d.avg.b}</b></div></div>` : ''}
+  if (!C.race || C.race.demo){ C.race || startDemo(); } setScreen('result'); const top = d.res[0], none = !d.res.some(p => p.time != null);   /* 완주자가 없으면 우승도 없음 */
+  ui.innerHTML = `<div class="result"><div class="tent"><h2>${none ? '경기 중단' : d.team ? (d.win ? TEAMN[d.win] + ' 승리!' : '무승부!') : esc(top ? top.name : '') + ' 우승!'}</h2><p class="sub">${esc(d.track)} · ${d.laps}바퀴${none ? ' · 완주한 사람이 없어 우승과 점수가 없어요' : ''}</p>${d.team && !none ? `<div class="score"><div style="background:${TEAMC.r}">홍팀 평균<b>${d.avg.r}</b></div><div style="background:${TEAMC.b}">청팀 평균<b>${d.avg.b}</b></div></div>` : ''}
   <table><tr><th></th><th>드라이버</th><th>기록</th><th>점수</th><th>누적</th></tr>${d.res.map((p, i) => `<tr class="${p.id === C.me ? 'me' : ''}"><td>${i + 1}</td><td><img src="${thumb(p.cart, p.kind)}" alt="">${d.team ? `<span class="tag ${p.team}">${TEAMN[p.team]}</span> ` : ''}${esc(p.name)}</td><td>${p.bot && p.time == null ? '-' : fmt(p.time)}</td><td>+${p.got}</td><td>${p.bot ? '-' : p.total}</td></tr>`).join('')}</table>
   ${C.host ? '<div class="acts"><button class="btn go" id="b-again">같은 설정으로 한 번 더</button><button class="btn" id="b-lob">대기실로</button></div>' : '<p class="sub">진행자가 다음 판을 준비하고 있어요.</p>'}<div style="margin-top:10px">${sndBtn('bgm', 'mini')}</div></div></div>`; ui.onclick = null;
   on('b-again', hostRace); on('b-lob', () => { H.phase = 'lobby'; hSync(); });
@@ -1106,17 +1107,25 @@ function makeQR(el, text){ if (typeof qrcode === 'undefined'){ el.textContent = 
 /* ============================================================
    진행자
    ============================================================ */
+/* 방 저장: 진행자가 새로고침해도 같은 코드로 다시 열림 (달리던 경기는 취소되고 대기실로) */
+const ROOM_KEY = 'kart_host_room';
+function saveRoom(){ if (!C.host || H.solo || !H.open) return; try { localStorage.setItem(ROOM_KEY, JSON.stringify({ at: Date.now(), code: H.code, nextId: H.nextId, cfg: H.cfg, players: H.players.map(p => ({ id: p.id, name: p.name, token: p.token, cart: p.cart, kind: p.kind, team: p.team, pts: p.pts })) })); store.set(ROOM_KEY, H.code); } catch(e){} }
+function savedRoom(){ try { const s = JSON.parse(localStorage.getItem(ROOM_KEY) || 'null'); return s && s.code && s.players.length && Date.now() - s.at < 7200000 ? s : null; } catch(e){ return null; } }
+const reloaded = () => { try { return performance.getEntriesByType('navigation')[0].type === 'reload'; } catch(e){ return false; } };
 const H = { peer: null, code: null, solo: false, players: [], nextId: 1, cfg: { track: 'park', laps: 3, item: true, team: false, bots: 0, botlv: 'easy', chat: true, mus: { on: SND.S.bgm, vol: 60, all: false } }, phase: 'lobby', race: null, seq: 0, n: 0, worker: null };
-function hostStart(solo){
-  C.host = true; H.solo = solo; H.players = []; H.chat = []; chatReset(); H.phase = 'lobby'; C.me = null; C.st = null; C.send = d => hData(LOCAL, d); C.fast = C.send;
+function hostStart(solo, saved, tries){
+  C.host = true; H.open = false; H.solo = solo; H.players = []; H.chat = []; chatReset(); H.phase = 'lobby'; C.me = null; C.st = null; C.send = d => hData(LOCAL, d); C.fast = C.send;
   if (!H.worker){ try { H.worker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)']))); H.worker.onmessage = () => { hBeat(); hTick(); }; } catch(e){ H.worker = setInterval(() => { hBeat(); hTick(); }, 50); } }
   if (solo){ H.cfg.bots = 6; hostPlay(true); return; }
-  screenMsg('방 만드는 중', '잠시만 기다려 주세요'); H.cfg.bots = 0; H.code = Array.from({ length: 5 }, () => pick('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.split(''))).join('');
+  screenMsg(saved ? '이전 방을 다시 여는 중' : '방 만드는 중', '잠시만 기다려 주세요'); H.cfg.bots = 0; H.code = saved ? saved.code : Array.from({ length: 5 }, () => pick('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.split(''))).join('');
   const peer = H.peer = new Peer(PREFIX + H.code); let opened = false;
-  peer.on('open', () => { if (opened) return; opened = true; hSync(); });
+  peer.on('open', () => { if (opened) return; opened = true; H.open = true;
+    if (saved){ Object.assign(H.cfg, saved.cfg); H.nextId = saved.nextId; H.players = saved.players.map(p => Object.assign({}, p, { conn: p.token === 'host' ? LOCAL : null })); const me = H.players.find(p => p.conn === LOCAL); C.me = me ? me.id : null;
+      setTimeout(() => { if (C.host && H.phase === 'lobby'){ H.players = H.players.filter(p => p.conn); hSync(); } }, 90000); }   /* 안 돌아온 사람은 90초 뒤 정리 */
+    hSync(); });
   peer.on('connection', conn => { if (conn.label === 'fast'){ conn.on('data', d => hData(conn, d)); conn.on('open', () => { const p = byPeer(conn); if (p) p.fast = conn; else conn._w = 1; }); H.fastWait = H.fastWait || {}; H.fastWait[conn.peer] = conn; return; } conn.on('data', d => hData(conn, d)); conn.on('close', () => hGone(conn)); conn.on('error', () => hGone(conn)); });
   peer.on('disconnected', () => setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch(e){} }, 1500));
-  peer.on('error', e => { if (opened) return; if (e.type === 'unavailable-id'){ peer.destroy(); hostStart(false); } else screenMsg('방을 만들지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요.', true); });
+  peer.on('error', e => { if (opened) return; if (e.type === 'unavailable-id' && saved && (tries || 0) < 20){ peer.destroy(); setTimeout(() => hostStart(false, saved, (tries || 0) + 1), 3000); } else if (e.type === 'unavailable-id' && !saved){ peer.destroy(); hostStart(false); } else screenMsg('방을 만들지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요.', true); });
 }
 const LOCAL = { local: true }, byPeer = c => c.local ? H.players.find(p => p.conn === c) : H.players.find(p => p.conn && p.conn.peer === c.peer);
 const out = (p, m) => { if (!p.conn) return; if (p.conn.local) return clientMsg(m); if (p.conn.open) try { p.conn.send(m); } catch(e){} };
@@ -1124,7 +1133,7 @@ const outFast = (p, m) => { if (!p.conn || p.conn.local) return; const f = p.fas
 function bcast(m){ clientMsg(m); for (const p of H.players) if (p.conn && !p.conn.local) out(p, m); }
 function ev(o){ bcast(Object.assign({ t: 'ev', n: H.n }, o)); }
 const stMsg = () => ({ t: 'st', phase: H.phase, cfg: H.cfg, players: H.players.map(p => ({ id: p.id, name: p.name, cart: p.cart, kind: p.kind, team: p.team, pts: p.pts, on: !!p.conn })) });
-function hSync(){ bcast(stMsg()); }
+function hSync(){ saveRoom(); bcast(stMsg()); }
 function freeCart(want){ const u = new Set(H.players.map(p => p.cart)); if (want != null && !u.has(want)) return want; const f = CARTS.map((_, i) => i).filter(i => !u.has(i)); return f.length ? pick(f) : 0; }
 function addPlayer(name, conn, token){ const r = H.players.filter(p => p.team === 'r').length; const p = { id: H.nextId++, name, conn, token, cart: freeCart(), kind: 0, team: r > H.players.length - r ? 'b' : 'r', pts: 0 }; H.players.push(p); return p; }
 function hostPlay(yes){ if (yes){ if (H.players.length >= MAX) return alert('자리가 다 찼어요.'); const p = addPlayer(H.solo ? '나' : '진행자', LOCAL, 'host'); C.me = p.id; } else { H.players = H.players.filter(p => p.conn !== LOCAL); C.me = null; } hSync(); }
@@ -1215,7 +1224,7 @@ function hTick(){
 function hostEnd(){
   const r = H.race; if (!r || H.phase !== 'race') return; H.phase = 'result'; const PT = [10, 8, 7, 6, 5, 4, 3, 2, 1, 1], o = order(r), tm = { r: [], b: [] };
   const res = o.map((e, i) => { const got = e.fin != null ? PT[i] : 0, p = H.players.find(p => p.id === e.id); if (p) p.pts += got; tm[e.team].push(got); return { id: e.id, name: e.name, cart: e.cart, kind: e.kind, team: e.team, bot: e.bot, time: e.fin ?? null, got, total: p ? p.pts : 0 }; });
-  const av = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, A = av(tm.r), B = av(tm.b); H.last = { t: 'end', res, team: r.team, track: r.T.def.name, laps: r.laps, avg: { r: A.toFixed(1), b: B.toFixed(1) }, win: A === B ? null : A > B ? 'r' : 'b' }; bcast(H.last);
+  const av = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, A = av(tm.r), B = av(tm.b); H.last = { t: 'end', res, team: r.team, track: r.T.def.name, laps: r.laps, avg: { r: A.toFixed(1), b: B.toFixed(1) }, win: A === B ? null : A > B ? 'r' : 'b' }; bcast(H.last); saveRoom();
 }
 
 /* ============================================================
@@ -1239,9 +1248,9 @@ function connect(){
 let beatT = 0; setInterval(() => { /* 참가자 쪽 */
   const t = now(), gap = t - beatT; beatT = t; if (C.host || !P.conn || !C.st) return; if (gap > 5000){ P.seen = t; } if (P.conn.open) try { P.conn.send({ t: 'hb' }); } catch(e){}
   if (P.seen && t - P.seen > 8000){ P.seen = 0; const c = P.conn; P.conn = null; try { c.close(); } catch(e){} lost(); } }, 2000);
-function lost(){ if (P.bye) return; P.conn = null; if (++P.tries > 5){ quit(); startDemo(); screenHome(P.code, '방과 연결이 끊겼어요.'); return; } if (C.screen !== 'msg') screenMsg('다시 연결하는 중', '화면을 닫지 말고 잠시 기다려 주세요'); setTimeout(() => { if (!P.bye) connect(); }, 1200); }
+function lost(){ if (P.bye) return; P.conn = null; if (++P.tries > 40){ quit(); startDemo(); screenHome(P.code, '방과 연결이 끊겼어요.'); return; } if (C.screen !== 'msg') screenMsg('다시 연결하는 중', '화면을 닫지 말고 잠시 기다려 주세요', true); setTimeout(() => { if (!P.bye) connect(); }, 1200); }
 function quit(){ P.bye = true; P.tries = 0; store.del('kart_room'); try { P.peer && P.peer.destroy(); } catch(e){} P.peer = P.conn = P.fast = null; C.me = null; C.st = null; chatReset(); sndRefresh(); }
-function leave(){ if (C.host){ H.phase = 'lobby'; H.race = null; H.players.forEach(p => p.conn && !p.conn.local && out(p, { t: 'kick' })); H.players = []; const q = H.peer; H.peer = null; setTimeout(() => { try { q && q.destroy(); } catch(e){} }, 400); C.host = false; C.me = null; C.st = null; } else { C.send({ t: 'leave' }); const pr = P.peer; P.peer = null; P.bye = true; P.tries = 0; P.conn = null; store.del('kart_room'); C.me = null; C.st = null; setTimeout(() => { try { pr && pr.destroy(); } catch(e){} }, 300); } chatReset(); startDemo(); screenHome(''); sndRefresh(); }
+function leave(){ if (C.host){ if (!H.solo && H.open) try { localStorage.removeItem(ROOM_KEY); } catch(e){} H.open = false; H.phase = 'lobby'; H.race = null; H.players.forEach(p => p.conn && !p.conn.local && out(p, { t: 'kick' })); H.players = []; const q = H.peer; H.peer = null; setTimeout(() => { try { q && q.destroy(); } catch(e){} }, 400); C.host = false; C.me = null; C.st = null; } else { C.send({ t: 'leave' }); const pr = P.peer; P.peer = null; P.bye = true; P.tries = 0; P.conn = null; store.del('kart_room'); C.me = null; C.st = null; setTimeout(() => { try { pr && pr.destroy(); } catch(e){} }, 300); } chatReset(); startDemo(); screenHome(''); sndRefresh(); }
 addEventListener('beforeunload', e => { if (C.host && !H.solo && H.players.some(p => p.conn && !p.conn.local)) e.preventDefault(); });
 
 (async () => {
@@ -1249,7 +1258,7 @@ addEventListener('beforeunload', e => { if (C.host && !H.solo && H.players.some(
   try { await R.init(); } catch(e){ console.error(e); screenMsg('3D 화면을 열지 못했어요', '인터넷 연결을 확인하고 새로고침해 주세요. 크롬이나 사파리 최신 버전을 권해요.'); return; }
   startDemo(); lastF = now(); requestAnimationFrame(frame);
   const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  if (room && store.get('kart_room') === room && store.get('kart_name') && typeof Peer !== 'undefined') join(room, store.get('kart_name')); else screenHome(room);
+  if (room && store.get('kart_room') === room && store.get('kart_name') && typeof Peer !== 'undefined') join(room, store.get('kart_name')); else if (!room && reloaded() && savedRoom() && store.get(ROOM_KEY) === savedRoom().code && typeof Peer !== 'undefined') hostStart(false, savedRoom()); else screenHome(room);
 })();
 </script>
 </body>

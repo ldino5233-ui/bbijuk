@@ -140,7 +140,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--hl)}
 .plist-player li.me{border-color:var(--hl);color:var(--hl)}
 .plist-player li.off{opacity:.4}
 details summary{cursor:pointer;font-weight:700}
-/* 진행자 전용 하단 바 (OBS에서 잘라낼 영역 — 일부러 경고색 유지) */
+/* 진행자 전용 하단 바 (누르고 있는 동안만 내용이 보임 — 일부러 경고색 유지) */
 .secretbar{position:fixed;left:0;right:0;bottom:0;height:72px;background:repeating-linear-gradient(-45deg,#3a0d12 0 14px,#2d0a0e 14px 28px);border-top:3px solid #e0442f;display:flex;align-items:center;justify-content:center;gap:28px;padding:0 16px;font-size:20px;z-index:40;white-space:nowrap;overflow:hidden;color:#fff;font-family:var(--body)}
 .secretbar .sb-tag{font-size:12px;font-weight:800;background:#e0442f;color:#fff;padding:2px 8px;border-radius:3px}
 .secretbar .sb-k{color:#f3b9b0;font-size:13px;margin-right:6px}
@@ -269,6 +269,13 @@ body{background-color:var(--bg);
   .memo textarea{height:clamp(240px,calc(100vh - 250px),820px)}
   #p-chatlog{height:clamp(240px,calc(100vh - 430px),640px)}
 }
+.secretbar{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.secretbar:focus-visible{outline:3px solid #ffd34d;outline-offset:-5px}
+.secretbar .sb-lock{font-size:17px;font-weight:700;color:#f3d6cf}
+.nudge{min-height:26px;margin-top:4px;font-size:15px;color:var(--muted)}
+.nudge.over{font-family:var(--display);font-size:24px;color:var(--hl);animation:nudge .18s linear 6 alternate}
+@keyframes nudge{from{transform:rotate(-2deg)}to{transform:rotate(2deg) scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.nudge.over{animation:none}}
 </style>
 </head>
 <body>
@@ -488,6 +495,7 @@ const SND = (() => {
     join(t){ tone(X(), 880, t, 0.2, { vol: 0.13 }); tone(X(), 1320, t + 0.09, 0.3, { vol: 0.13, verb: true }); },
     tick(t){ tone(X(), 1500, t, 0.05, { vol: 0.12 }); },
     blip(t){ tone(X(), 660, t, 0.08, { vol: 0.07 }); },
+    hurry(t){ [0, .16, .42, .58].forEach((o, i) => tone(X(), i % 2 ? 1175 : 880, t + o, 0.13, { type: 'square', vol: 0.07, lp: 3200 })); },
     buzzer(t){ [110, 116].forEach(f => tone(X(), f, t, 0.75, { type: 'sawtooth', vol: 0.14, lp: 900, hold: 0.7 })); },
     start(t){ noise(X(), t, 0.55, { vol: 0.15, a: 0.4, bp: 1200, q: 0.6 }); tone(X(), 90, t + 0.45, 0.6, { to: 40, vol: 0.5 });
       [50,57,62].forEach(n => N(X(), n, t + 0.45, 1.3, { type: 'sawtooth', vol: 0.05, lp: 1500, verb: true })); },
@@ -720,6 +728,7 @@ function renderHome(prefillCode, errMsg){
       <div class="error" id="j-err">${esc(errMsg || '')}</div>
     </div>
     <div class="divider"><span>또는</span></div>
+    ${!prefillCode && savedRoom() ? `<button class="btn-primary wide" id="h-resume" style="margin-bottom:8px">이전 방 이어하기 (${esc(savedRoom().H.code)} · ${savedRoom().H.players.length}명)</button>` : ''}
     <button class="wide" id="h-create">진행자로 방 만들기</button>
     </div>
   </div>`;
@@ -733,6 +742,7 @@ function renderHome(prefillCode, errMsg){
   };
   on('j-go', go);
   byId('j-name').onkeydown = e => { if (e.key === 'Enter') go(); };
+  on('h-resume', () => { const s = savedRoom(); if (s && peerReady()) startHost(s); });
   on('h-create', () => { if (peerReady()) startHost(); });
   if (prefillCode) byId('j-name').focus();
 }
@@ -745,7 +755,7 @@ function renderConnecting(msg){
    ============================================================ */
 const H = {
   peer: null, code: null, players: [], nextId: 1, built: false, mainKey: '',
-  settings: { cat: '__random', custom: '', customName: '직접 입력', mode: 'normal', time: 120 },
+  settings: { cat: '__random', custom: '', customName: '직접 입력', mode: 'normal', time: 120, nudge: 20 },
   chat: [], chatSeq: 0, chatOn: true,
   phase: 'lobby', round: 0, category: '', word: '', liarWord: null, liarId: null, roundMode: 'normal', roundTime: 120,
   roundIds: [], order: [], speakIdx: 0, timerEnd: null,
@@ -754,15 +764,18 @@ const H = {
 };
 const hn = id => nmFrom(H.players, id);
 
-function startHost(){
-  renderConnecting('방을 만드는 중...');
-  const code = genCode();
+function startHost(saved, tries){
+  renderConnecting(saved ? '이전 방을 다시 여는 중...' : '방을 만드는 중...');
+  const code = saved ? saved.H.code : genCode();
   const peer = new Peer(PREFIX + code);
   H.peer = peer;
   peer.on('open', () => {
+    if (H.code) return;   // 신호 서버에 다시 붙은 경우
+    if (saved) restoreRoom(saved);
     H.code = code;
     buildHostSkeleton();
-    renderHost();
+    renderHost(); keepAwake();
+    if (saved) toast('방을 이어서 열었어요. 참가자는 자동으로 다시 들어와요');
     window.onbeforeunload = e => { e.preventDefault(); e.returnValue = ''; return ''; };
   });
   peer.on('connection', conn => {
@@ -776,7 +789,9 @@ function startHost(){
   });
   peer.on('error', err => {
     if (!H.code){
-      if (err.type === 'unavailable-id'){ peer.destroy(); startHost(); return; }
+      if (err.type === 'unavailable-id' && saved && (tries || 0) < 20){ peer.destroy(); setTimeout(() => startHost(saved, (tries || 0) + 1), 3000); return; }   // 서버가 이전 연결을 정리할 때까지 기다림
+      if (err.type === 'unavailable-id' && !saved){ peer.destroy(); startHost(); return; }
+      peer.destroy();
       renderHome('', '방을 만들 수 없어요 (' + err.type + '). 네트워크를 확인하고 다시 시도하세요.');
       return;
     }
@@ -785,6 +800,12 @@ function startHost(){
   });
 }
 
+function restoreRoom(s){
+  Object.assign(H, s.H);
+  H.players = H.players.filter(p => !p.left);
+  H.players.forEach(p => { p.conn = null; p.online = false; });
+  if (H.phase === 'speaking') H.speakAt = Date.now();
+}
 function hsend(p, msg){ if (p.conn && p.conn.open){ try { p.conn.send(msg); } catch(e){} } }
 
 function publicState(){
@@ -794,7 +815,7 @@ function publicState(){
   return {
     t: 'state', chatOn: H.chatOn, phoneSfx: SND.S.phone, phase: ph, round: H.round, category: ph === 'lobby' ? null : H.category, mode: H.roundMode,
     players: H.players.map(p => ({ id: p.id, name: p.name, score: p.score, online: p.online, inRound: H.roundIds.includes(p.id), voted: ph === 'vote' && !!H.votes[p.id] })),
-    order: H.order, speakIdx: H.speakIdx,
+    order: H.order, speakIdx: H.speakIdx, nudged: ph === 'speaking' ? H.nudged || 0 : 0,
     timerLeft: H.timerEnd ? Math.max(0, H.timerEnd - Date.now()) : null,
     voteSeq: H.voteSeq, candidates: H.candidates,
     tally: reveal ? H.tally : null, voteDetail: reveal ? H.voteDetail : null, tie: ph === 'tie' ? H.tie : null,
@@ -808,6 +829,10 @@ function onHostData(conn, d){
   if (!d || typeof d !== 'object') return;
   if (d.t === 'join') return hostJoin(conn, d);
   const p = H.players.find(x => x.conn === conn); if (!p) return;
+  p.seen = Date.now();
+  if (d.t === 'leave') return hostLeave(p);
+  if (!p.online){ p.online = true; broadcast(); }
+  if (d.t === 'ping'){ p.hb = true; hsend(p, { t: 'hb' }); return; }
   if (d.t === 'vote'){
     if (H.phase !== 'vote' || !H.roundIds.includes(p.id)) return;
     if (!H.candidates.includes(d.target) || d.target === p.id) return;
@@ -866,11 +891,12 @@ function hostJoin(conn, d){
     if (same && same !== p) return reject('이미 사용 중인 닉네임이에요.');
     if (p.conn && p.conn !== conn){ const old = p.conn; p.conn = null; try { old.close(); } catch(e){} }
     if (H.phase === 'lobby') p.name = name;
-    p.conn = conn; p.online = true;
+    p.conn = conn; p.online = true; p.left = false; p.seen = Date.now();
   } else {
     if (same) return reject('이미 사용 중인 닉네임이에요.');
+    if (H.players.length >= MAX_PLAYERS){ const idle = H.players.find(x => !x.online && !(H.phase !== 'lobby' && H.roundIds.includes(x.id))); if (idle) H.players = H.players.filter(x => x !== idle); }   // 나간 사람 자리를 비워 줌
     if (H.players.length >= MAX_PLAYERS) return reject(`방이 가득 찼어요 (최대 ${MAX_PLAYERS}명).`);
-    p = { id: 'p' + (H.nextId++), name, token, conn, online: true, score: 0, roleMsg: null };
+    p = { id: 'p' + (H.nextId++), name, token, conn, online: true, seen: Date.now(), score: 0, roleMsg: null };
     H.players.push(p);
   }
   hsend(p, { t: 'welcome', id: p.id, name: p.name, code: H.code });
@@ -880,7 +906,7 @@ function hostJoin(conn, d){
 }
 function onHostClose(conn){
   const p = H.players.find(x => x.conn === conn); if (!p) return;
-  p.conn = null; p.online = false; broadcast();
+  p.conn = null; p.online = false; p.offAt = Date.now(); broadcast();
 }
 function hostKick(id){
   const p = H.players.find(x => x.id === id); if (!p) return;
@@ -893,17 +919,21 @@ function hostKick(id){
 }
 
 /* ----- 라운드 진행 ----- */
-function hostStartRound(randomCat){
+// how: 'random'(랜덤 주제) | 'same'(방금 한 주제 그대로) | 없으면 설정한 주제
+function hostStartRound(how){
+  H.players = H.players.filter(p => !p.left);
   const online = H.players.filter(p => p.online);
   if (online.length < MIN_PLAYERS) return toast(`최소 ${MIN_PLAYERS}명이 필요해요 (현재 접속 ${online.length}명)`);
-  let cat = randomCat ? '__random' : H.settings.cat, list;
+  let cat = how === 'random' ? '__random' : how === 'same' && H.catKey ? H.catKey : H.settings.cat, list;
   if (cat === '__custom'){
     list = [...new Set(H.settings.custom.split(/[,\n]/).map(s => s.trim()).filter(Boolean))];
     if (list.length < 2) return toast('직접 입력 단어를 2개 이상 넣어 주세요');
+    H.catKey = '__custom';
     cat = H.settings.customName.trim() || '직접 입력';
   } else {
     if (cat === '__random') cat = pick(CATS);
     list = WORDS[cat];
+    H.catKey = cat;
   }
   const key = cat + '|' + list.length;
   H.used[key] = H.used[key] || [];
@@ -915,7 +945,7 @@ function hostStartRound(randomCat){
   const liarId = pick(ids);
   Object.assign(H, {
     round: H.round + 1, category: cat, word, liarWord, liarId, roundMode: H.settings.mode, roundTime: +H.settings.time,
-    roundIds: ids, order: shuffle(ids), speakIdx: 0, timerEnd: null, votes: {}, candidates: ids.slice(),
+    roundIds: ids, order: shuffle(ids), speakIdx: 0, speakAt: Date.now(), nudged: 0, timerEnd: null, votes: {}, candidates: ids.slice(),
     tally: null, voteDetail: null, tie: null, accused: null, guess: null, result: null, phase: 'speaking'
   });
   H.players.forEach(p => {
@@ -928,8 +958,8 @@ function hostStartRound(randomCat){
   });
   broadcast();
 }
-function hostNext(){ if (H.speakIdx < H.order.length - 1){ H.speakIdx++; broadcast(); } else hostDiscuss(); }
-function hostPrev(){ if (H.speakIdx > 0){ H.speakIdx--; broadcast(); } }
+function hostNext(){ if (H.speakIdx < H.order.length - 1){ H.speakIdx++; H.speakAt = Date.now(); H.nudged = 0; broadcast(); } else hostDiscuss(); }
+function hostPrev(){ if (H.speakIdx > 0){ H.speakIdx--; H.speakAt = Date.now(); H.nudged = 0; broadcast(); } }
 function hostDiscuss(){ H.phase = 'discuss'; H.timerEnd = H.roundTime > 0 ? Date.now() + H.roundTime * 1000 : null; broadcast(); }
 function hostAddTime(){ H.timerEnd = Math.max(H.timerEnd || 0, Date.now()) + 30000; broadcast(); }
 function hostStartVote(cands){
@@ -963,6 +993,7 @@ function hostFinish(winner, reason, how){
   H.phase = 'end'; H.timerEnd = null; broadcast();
 }
 function hostLobby(){
+  H.players = H.players.filter(p => !p.left);
   Object.assign(H, { phase: 'lobby', roundIds: [], order: [], speakIdx: 0, timerEnd: null, votes: {}, candidates: [], tally: null, voteDetail: null, tie: null, accused: null, guess: null, result: null });
   H.players.forEach(p => p.roleMsg = null);
   broadcast();
@@ -1014,6 +1045,17 @@ function playerAudio(s){
   if (turn && !PA.turn && s.phoneSfx) SND.sfx('next');
   PA.turn = turn;
 }
+/* 진행자 전용 정보는 하단 바를 누르고 있는 동안만 보임 (화면을 같이 봐도 안전) */
+let SECRET = false;
+function setSecret(v){ if (SECRET === v) return; SECRET = v; renderHost(); }
+function bindSecret(){
+  const bar = byId('h-secretbar');
+  bar.onpointerdown = e => { if (!e.button) setSecret(true); };
+  bar.oncontextmenu = e => e.preventDefault();
+  bar.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); setSecret(true); } };
+  bar.onkeyup = bar.onblur = () => setSecret(false);
+  ['pointerup', 'pointercancel', 'blur'].forEach(n => window.addEventListener(n, () => setSecret(false)));
+}
 function buildHostSkeleton(){
   H.built = true; H.mainKey = '';
   SND.preload();   // 배경음악 파일은 진행자 화면에서만 불러옴
@@ -1038,7 +1080,7 @@ function buildHostSkeleton(){
         </div>
       </aside>
     </div>
-    <div class="secretbar hidden" id="h-secretbar"></div>
+    <div class="secretbar hidden" id="h-secretbar" role="button" tabindex="0" aria-label="누르고 있으면 라이어와 제시어가 보여요"></div>
     <div class="modal hidden" id="h-modal"><div class="modal-box">
       <div class="qr" id="h-modalqr"></div>
       <div class="bigcode">${H.code}</div>
@@ -1047,7 +1089,7 @@ function buildHostSkeleton(){
     </div></div>
   </div>`;
   makeQR(byId('h-modalqr'), joinUrl(H.code));
-  bindSnd();
+  bindSnd(); bindSecret();
   on('h-qrbtn', () => byId('h-modal').classList.remove('hidden'));
   on('h-modalclose', () => byId('h-modal').classList.add('hidden'));
   byId('h-modal').onclick = e => { if (e.target.id === 'h-modal') byId('h-modal').classList.add('hidden'); };
@@ -1059,9 +1101,19 @@ function buildHostSkeleton(){
   byId('h-chatin').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) hostSay(); };
   renderHostChat();
   byId('h-plist').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) hostKick(b.dataset.kick); };
+  setInterval(hostBeat, 3000);
   setInterval(hostTick, 250);
 }
+// 설명이 길어지면 끊지 않고 재촉만 함 (정한 시간, 그 뒤 10초마다 두 번 더)
+function speakTick(){
+  const el = byId('h-nudge'), lim = +H.settings.nudge || 0; if (!el) return;
+  const sec = Math.floor((Date.now() - (H.speakAt || Date.now())) / 1000), n = !lim || sec < lim ? 0 : Math.min(3, 1 + Math.floor((sec - lim) / 10));
+  el.textContent = n ? '⏰ 빨리! 빨리!' : lim ? `${sec}초째 설명 중` : '';
+  el.classList.toggle('over', n > 0);
+  if (n > (H.nudged || 0)){ H.nudged = n; SND.sfx('hurry'); broadcast(); }
+}
 function hostTick(){
+  if (H.phase === 'speaking') return speakTick();
   const el = byId('h-timer'); if (!el || H.phase !== 'discuss') return;
   if (!H.timerEnd){ el.textContent = '제한 없음'; el.classList.remove('over'); return; }
   timerSound(H.timerEnd);
@@ -1102,6 +1154,7 @@ function hostMainHtml(){
       <label class="field"><span>자유 토론 시간</span><select id="s-time">
         <option value="60">1분</option><option value="120">2분</option><option value="180">3분</option><option value="300">5분</option><option value="0">제한 없음</option>
       </select></label>
+      <label class="field"><span>설명 재촉 (끊지 않고 "빨리!" 소리만 나요)</span><select id="s-nudge"><option value="15">15초부터</option><option value="20">20초부터</option><option value="30">30초부터</option><option value="0">끄기</option></select></label>
     </section>
     <button class="btn-primary wide" id="h-start" style="padding:16px;font-size:18px">게임 시작</button>
     <div class="muted small center" id="h-starthint" style="margin-top:8px"></div>
@@ -1111,6 +1164,7 @@ function hostMainHtml(){
       <div class="label">증언 중</div>
       <div class="speaker" id="h-speaker"></div>
       <div class="muted" id="h-sprog"></div>
+      <div class="nudge" id="h-nudge"></div>
       <ol class="order" id="h-order"></ol>
       <div class="row"><button id="h-prev">◀ 이전</button><button class="btn-primary" id="h-next">다음 사람 ▶</button></div>
       <div class="row"><button class="small-btn" id="h-skipdisc">바로 자유 토론</button><button class="small-btn" id="h-skipvote">바로 투표</button></div>
@@ -1141,7 +1195,7 @@ function hostMainHtml(){
       <div class="muted small" style="margin-top:8px">라이어가 말로 답해도 진행자가 직접 판정할 수 있어요</div>
       ${secret}</section>${tallyHtml(H.tally, null, H.players, H.accused)}`;
   if (ph === 'end') return resultHtml({ result: H.result, liarId: H.liarId, word: H.word, liarWord: H.liarWord, guess: H.guess }, H.players)
-      + `<div class="row" style="margin-bottom:12px"><button class="btn-primary" id="h-again">다시하기 (주제 랜덤, 점수 유지)</button><button id="h-newgame">새 게임 설정</button></div>`
+      + `<div class="row" style="margin-bottom:12px"><button class="btn-primary" id="h-same">같은 주제로 한 판 더 (${esc(H.category)})</button><button class="btn-primary" id="h-again">랜덤 주제로 한 판 더</button><button id="h-newgame">새 게임 설정</button></div>`
       + revealHtml(H.liarId, H.voteDetail, H.players, H.roundIds, null)
       + tallyHtml(H.tally, null, H.players, H.accused);
   return '';
@@ -1153,12 +1207,14 @@ function bindHostMain(){
     byId('s-cat').value = H.settings.cat;
     byId('s-mode').value = H.settings.mode;
     byId('s-time').value = String(H.settings.time);
+    byId('s-nudge').value = String(H.settings.nudge);
+    on('s-nudge', e => H.settings.nudge = +e.target.value, 'onchange');
     on('s-cat', e => { H.settings.cat = e.target.value; byId('s-custom-wrap').classList.toggle('hidden', H.settings.cat !== '__custom'); }, 'onchange');
     on('s-mode', e => H.settings.mode = e.target.value, 'onchange');
     on('s-time', e => H.settings.time = +e.target.value, 'onchange');
     on('s-custom', e => H.settings.custom = e.target.value, 'oninput');
     on('s-customname', e => H.settings.customName = e.target.value, 'oninput');
-    on('h-start', () => hostStartRound(false));
+    on('h-start', () => hostStartRound());
   }
   on('h-abort', () => { if (confirm('이번 라운드를 중단하고 대기실로 갈까요? (점수 변동 없음)')) hostLobby(); });
   on('h-prev', hostPrev); on('h-next', hostNext);
@@ -1173,9 +1229,10 @@ function bindHostMain(){
   on('h-tieliar', () => hostFinish('liar', '동점으로 라이어를 지목하지 못했어요.', 'escape'));
   on('h-correct', () => hostFinish('liar', `라이어가 제시어 '${H.word}'를 맞혔어요!`, 'guess'));
   on('h-wrong', () => hostFinish('citizen', '라이어 검거 성공! 제시어도 맞히지 못했어요.', 'caught'));
-  on('h-again', () => hostStartRound(true));
+  on('h-same', () => hostStartRound('same'));
+  on('h-again', () => hostStartRound('random'));
   on('h-newgame', () => {
-    if (!confirm('점수를 모두 0으로 초기화하고 새 게임 설정 화면으로 갈까요?\n(점수를 이어가려면 취소하고 "다시하기"를 누르세요)')) return;
+    if (!confirm('점수를 모두 0으로 초기화하고 새 게임 설정 화면으로 갈까요?\n(점수를 이어가려면 취소하고 "한 판 더"를 누르세요)')) return;
     H.players.forEach(p => p.score = 0); H.used = {}; hostLobby();
   });
 }
@@ -1209,11 +1266,12 @@ function renderHost(){
       ? `라이어의 답: <b>${esc(H.guess)}</b><div class="small" style="margin-top:6px">자동 판정: ${norm(H.guess) === norm(H.word) ? '✅ 제시어와 일치' : '❌ 제시어와 다름'}</div>`
       : '<span class="muted">라이어가 휴대폰에 답을 입력하는 중…</span>';
   }
-  // 하단 진행자 전용 바 (OBS에서 이 부분만 잘라내면 시청자에게는 안 보임)
+  saveRoom();
+  // 하단 진행자 전용 바 (누르고 있는 동안만 내용을 넣음)
   const bar = byId('h-secretbar'), inGame = ph !== 'lobby';
   bar.classList.toggle('hidden', !inGame);
   byId('h-root').classList.toggle('has-bar', inGame);
-  if (inGame) bar.innerHTML = `<span class="sb-tag">진행자 전용</span>`
+  if (inGame) bar.innerHTML = !SECRET ? '<span class="sb-lock">🔒 진행자 전용 — 누르고 있는 동안만 라이어와 제시어가 보여요</span>' : `<span class="sb-tag">진행자 전용</span>`
     + `<span class="sb-liar"><span class="sb-k">라이어</span><b>${esc(hn(H.liarId))}</b></span>`
     + `<span class="sb-word"><span class="sb-k">제시어</span><b>${esc(H.word)}</b></span>`
     + (H.liarWord ? `<span class="sb-word"><span class="sb-k">라이어 단어</span><b>${esc(H.liarWord)}</b></span>` : '');
@@ -1290,7 +1348,7 @@ function scheduleReconnect(){
   setConn(false);
   P.retries++;
   if (P.retries > 40){ const w = byId('p-connwarn'); if (w) w.innerHTML = '연결이 끊어졌어요. <button class="small-btn" onclick="P.retries=0;connectPlayer()">다시 연결</button>'; return; }
-  setTimeout(() => { if (!P.kicked && P.joined) connectPlayer(); }, 2000);
+  clearTimeout(P.recT); P.recT = setTimeout(() => { if (!P.kicked && P.joined) connectPlayer(); }, 2000);
 }
 function setConn(ok){
   const d = byId('p-conn'); if (d) d.classList.toggle('on', ok);
@@ -1298,8 +1356,10 @@ function setConn(ok){
 }
 function onPlayerData(d){
   if (!d || typeof d !== 'object') return;
+  P.seen = Date.now();
+  if (d.t === 'hb'){ P.hb = true; return; }
   if (d.t === 'welcome'){
-    P.id = d.id; P.name = d.name; P.joined = true; P.retries = 0;
+    P.id = d.id; P.name = d.name; P.joined = true; P.retries = 0; keepAwake(); psend({ t: 'ping' });
     store.set('liar_room', P.code); store.set('liar_name', P.name);
     if (!P.built) buildPlayerSkeleton();
     setConn(true);
@@ -1375,8 +1435,9 @@ function buildPlayerSkeleton(){
   bindMemo();
   on('p-leave', () => {
     if (!confirm('방에서 나갈까요?')) return;
+    psend({ t: 'leave' });
     P.kicked = true; P.joined = false; P.built = false;
-    try { P.peer && P.peer.destroy(); } catch(e){}
+    { const old = P.peer; P.peer = P.conn = null; setTimeout(() => { try { old && old.destroy(); } catch(e){} }, 400); }
     store.del('liar_room'); renderHome('');
   });
   const say = () => {
@@ -1413,7 +1474,7 @@ function playerMainHtml(s, me, inRound){
   const rIds = L.filter(p => p.inRound).map(p => p.id);
   switch (s.phase){
     case 'lobby': return `<div class="card center"><div class="label">참가자</div><div class="bignum"><span id="p-lobbycount">0</span> <span class="muted" style="font-size:20px">/ ${MAX_PLAYERS}</span></div></div>`;
-    case 'speaking': return `<div class="card center"><div class="label">증언 중</div><div class="speaker" id="p-speaker"></div><div id="p-myturn"></div></div>
+    case 'speaking': return `<div class="card center"><div class="label">증언 중</div><div class="speaker" id="p-speaker"></div><div class="nudge" id="p-nudge"></div><div id="p-myturn"></div></div>
       <div class="card center"><div class="label">증언 순서</div><ol class="order" id="p-order"></ol></div>`;
     case 'discuss': return `<div class="card center"><div class="label">심문 시간 · 자유 토론</div><div class="timer" id="p-timer"></div><div class="muted">누가 라이어인지 이야기 나눠 보세요</div></div>`;
     case 'vote': {
@@ -1460,6 +1521,13 @@ function updatePlayerMain(s){
     byId('p-speaker').textContent = nmFrom(L, cur);
     byId('p-myturn').innerHTML = cur === P.id ? '<div class="myturn">당신의 증언 차례 — 제시어를 한 문장으로 설명하세요<br><span class="small" style="font-weight:400">너무 쉽게 말하면 라이어가 눈치채요</span></div>' : '';
     byId('p-order').innerHTML = orderHtml(s.order, s.speakIdx, L);
+    const nk = s.speakIdx + '|' + (s.nudged || 0), ne = byId('p-nudge');
+    if (P.nudgeK !== nk || !ne.textContent){
+      ne.textContent = s.nudged ? '⏰ 빨리! 빨리!' : ''; ne.classList.toggle('over', !!s.nudged);
+      if (s.nudged && P.nudgeK !== nk && cur === P.id && navigator.vibrate) try { navigator.vibrate([80, 60, 80]); } catch(e){}
+      if (s.nudged && P.nudgeK !== nk && s.phoneSfx) SND.sfx('hurry');
+      P.nudgeK = nk;
+    }
   }
   if (s.phase === 'discuss') playerTick();
   if (s.phase === 'vote'){
@@ -1488,11 +1556,66 @@ function renderPlayer(){
   byId('p-list').innerHTML = s.players.map(p => `<li class="${p.id === P.id ? 'me' : ''} ${p.online ? '' : 'off'}">${esc(p.name)} · ${p.score}점</li>`).join('');
 }
 
+/* ---------------- 화면 꺼짐 방지 ---------------- */
+let wakeL = null;
+async function keepAwake(){
+  if (wakeL || document.visibilityState !== 'visible' || !(H.code || P.joined)) return;
+  try { if (navigator.wakeLock){ wakeL = await navigator.wakeLock.request('screen'); wakeL.addEventListener('release', () => { wakeL = null; }); } } catch(e){ wakeL = null; }
+}
+document.addEventListener('pointerdown', keepAwake);
+
+/* ---------------- 방 저장 · 이어하기 (진행자가 새로고침해도 방이 살아남) ---------------- */
+const ROOM_KEY = 'liar_host_room', ROOM_KEEP = 2 * 3600 * 1000;   // 2시간까지 이어하기 가능
+const ROOM_SKIP = ['peer', 'conn', 'built', 'mainKey', 'sim', 'simTimer', 'aim', 'banner', 'cvS', 'dpr', 'beat'];
+function saveRoom(){
+  if (!H.code || H.phase === 'move') return;   // 돌이 움직이는 중에는 직전 상태를 그대로 둠
+  try { localStorage.setItem(ROOM_KEY, JSON.stringify({ at: Date.now(), H: JSON.parse(JSON.stringify(H, (k, v) => ROOM_SKIP.includes(k) ? undefined : v)) })); store.set(ROOM_KEY, H.code); } catch(e){}
+}
+function savedRoom(){
+  try { const s = JSON.parse(localStorage.getItem(ROOM_KEY) || 'null'); return s && s.H && s.H.code && s.H.players.length && Date.now() - s.at < ROOM_KEEP ? s : null; } catch(e){ return null; }
+}
+const reloaded = () => { try { return performance.getEntriesByType('navigation')[0].type === 'reload'; } catch(e){ return false; } };
+
+/* ---------------- 접속 확인: 20초 동안 소식이 없으면 끊긴 것으로 봄 ---------------- */
+const LOST_MS = 20000;
+function hostBeat(){
+  const t = Date.now(), gap = t - (H.beat || t); H.beat = t; let ch = false;
+  H.players.forEach(p => {
+    if (!p.conn || !p.hb) return;
+    if (gap > 8000){ p.seen = t; return; }   // 진행자 PC가 잠들었다 깬 경우
+    if (p.online && t - p.seen > LOST_MS){ p.online = false; p.offAt = t; ch = true; }
+  });
+  if (ch) broadcast();
+}
+function hostLeave(p){
+  const c = p.conn; p.conn = null; p.online = false; p.offAt = Date.now();
+  if (H.phase !== 'lobby' && H.roundIds.includes(p.id)) p.left = true; else H.players = H.players.filter(x => x !== p);   // 게임 중이면 끝난 뒤 명단에서 지움
+  setTimeout(() => { try { c && c.close(); } catch(e){} }, 300);
+  broadcast();
+}
+function playerBeat(){
+  const t = Date.now(), gap = t - (P.beat || t); P.beat = t;
+  if (!P.joined || !P.conn || !P.conn.open) return;
+  psend({ t: 'ping' });
+  if (gap > 8000){ P.seen = t; return; }
+  if (P.hb && t - P.seen > LOST_MS) dropConn();
+}
+function dropConn(){ const c = P.conn; P.conn = null; try { c && c.close(); } catch(e){} scheduleReconnect(); }
+setInterval(playerBeat, 4000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  keepAwake();
+  if (!P.joined || !P.hb || !P.conn) return;   // 휴대폰을 다시 켰을 때 연결이 살아 있는지 바로 확인
+  const at = Date.now(), c = P.conn; psend({ t: 'ping' });
+  setTimeout(() => { if (P.joined && P.conn === c && P.seen < at) dropConn(); }, 3500);
+});
+
 /* ---------------- 시작 ---------------- */
 (function init(){
   const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   // 새로고침한 참가자는 같은 방으로 자동 재입장
   if (room && store.get('liar_room') === room && store.get('liar_name') && typeof Peer !== 'undefined') playerJoin(room, store.get('liar_name'));
+  else if (!room && reloaded() && savedRoom() && store.get(ROOM_KEY) === savedRoom().H.code && typeof Peer !== 'undefined') startHost(savedRoom());
   else renderHome(room);
 })();
 </script>

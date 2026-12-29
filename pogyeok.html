@@ -1213,15 +1213,23 @@ function wire(conn, m){ if (!conn || !conn.open) return; try { const s = JSON.st
 function hsend(p, m){ if (p.local) return void setTimeout(() => clientMsg(JSON.parse(JSON.stringify(m))), 0); if (!p.bot) wire(p.conn, m); }
 const bcast = (m, but) => H.ps.forEach(p => { if (p.id !== but) hsend(p, m); });
 
-function hostOpen(solo, name){
-  const start = () => { H.on = true; H.solo = solo; C.host = true; H.ps = []; H.G = null; const p = newP(name || '진행자', true); p.local = true; p.on = true; p.play = solo; p.prof(ME); H.ps.push(p); C.send = m => hostMsg(p, m); hsend(p, { t: 'welcome', id: p.id }); if (solo){ addBot(); addBot(); addBot(); p.team = 0; H.ps[1].team = 1; H.ps[2].team = 1; H.ps[3].team = 0; } lob(); clearInterval(H.iv); H.iv = setInterval(tick, 50); };
+/* 방 저장: 진행자가 새로고침해도 같은 코드로 다시 열림 (하던 판은 취소되고 대기실로) */
+const ROOM_KEY = 'pog_host_room', KEEP = ['id', 'name', 'team', 'play', 'tank', 'tank2', 'items', 'xp', 'win', 'bot', 'local', 'tok'];
+function saveRoom(){ if (!H.on || H.solo || !H.code) return; try { localStorage.setItem(ROOM_KEY, JSON.stringify({ at: Date.now(), code: H.code, nid: H.nid, cfg: H.cfg, ps: H.ps.map(p => Object.fromEntries(KEEP.map(k => [k, p[k]]))) })); store.set(ROOM_KEY, H.code); } catch(e){} }
+function savedRoom(){ try { const s = JSON.parse(localStorage.getItem(ROOM_KEY) || 'null'); return s && s.code && s.ps.length > 1 && Date.now() - s.at < 7200000 ? s : null; } catch(e){ return null; } }
+const reloaded = () => { try { return performance.getEntriesByType('navigation')[0].type === 'reload'; } catch(e){ return false; } };
+function hostOpen(solo, name, saved, tries){
+  const start = () => { H.on = true; H.solo = solo; C.host = true; H.ps = []; H.G = null; const p = newP(name || '진행자', true); p.local = true; p.on = true; p.play = solo; p.prof(ME); H.ps.push(p);
+    if (saved){ H.cfg = Object.assign(H.cfg, saved.cfg); for (const q of saved.ps){ if (q.local){ Object.assign(p, { id: q.id, name: q.name, team: q.team, play: q.play, win: q.win }); continue; } const n = newP(q.name); for (const k of KEEP) if (q[k] !== undefined) n[k] = q[k]; n.on = !!q.bot; n.back = 1; H.ps.push(n); } H.nid = saved.nid;
+      setTimeout(() => { if (!H.G){ H.ps = H.ps.filter(q => q.on || q.bot); lob(); } }, 90000); }   /* 안 돌아온 사람은 90초 뒤 정리 */
+    C.send = m => hostMsg(p, m); hsend(p, { t: 'welcome', id: p.id }); if (solo){ addBot(); addBot(); addBot(); p.team = 0; H.ps[1].team = 1; H.ps[2].team = 1; H.ps[3].team = 0; } lob(); clearInterval(H.iv); H.iv = setInterval(tick, 50); };
   if (solo) return start();
   if (typeof Peer === 'undefined') return screenHome('', '연결 프로그램을 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요. "혼자 연습"은 지금도 할 수 있어요.');
-  screenWait('방을 만드는 중…'); const code = genCode(), peer = H.peer = new Peer(PREFIX + code); H.code = '';
+  screenWait(saved ? '이전 방을 다시 여는 중…' : '방을 만드는 중…'); const code = saved ? saved.code : genCode(), peer = H.peer = new Peer(PREFIX + code); H.code = '';
   peer.on('open', () => { if (H.code) return; H.code = code; start(); onbeforeunload = e => { e.preventDefault(); e.returnValue = ''; return ''; }; });
   peer.on('connection', c => { c.on('data', d => hostRaw(c, d)); const cl = () => { const p = H.ps.find(x => x.conn === c); if (p){ p.conn = null; p.on = false; if (H.G && H.G.phase !== 'end') autoOn(p, true); lob(); } }; c.on('close', cl); c.on('error', cl); });
   peer.on('disconnected', () => setTimeout(() => { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch(e){} }, 1500));
-  peer.on('error', e => { if (!H.code){ if (e.type === 'unavailable-id'){ peer.destroy(); return hostOpen(false, name); } screenHome('', '방을 만들 수 없어요 (' + e.type + '). 네트워크를 확인하고 다시 시도하세요.'); } });
+  peer.on('error', e => { if (!H.code){ if (e.type === 'unavailable-id' && saved && (tries || 0) < 20){ peer.destroy(); return void setTimeout(() => hostOpen(false, name, saved, (tries || 0) + 1), 3000); } if (e.type === 'unavailable-id' && !saved){ peer.destroy(); return hostOpen(false, name); } screenHome('', '방을 만들 수 없어요 (' + e.type + '). 네트워크를 확인하고 다시 시도하세요.'); } });
 }
 function newP(name, real){ const p = { id: H.nid++, name, team: smallTeam(), play: true, on: true, tank: TANKS[Math.random() * 12 | 0].id, tank2: TANKS[Math.random() * 12 | 0].id, items: DEF_ITEMS.slice(), xp: 0, win: 0 }; p.prof = m => { if (canPick(m.tank)) p.tank = m.tank; if (canPick(m.tank2)) p.tank2 = m.tank2; if (Array.isArray(m.items)) p.items = okItems(m.items); p.xp = Math.max(0, m.xp | 0); }; return p; }
 const canPick = k => k === 'rand' || TANKS.some(t => t.id === k);   /* 히든 탱크는 직접 고를 수 없음 */
@@ -1233,13 +1241,13 @@ function hostJoin(c, d){
   const name = String(d.name || '').trim().slice(0, 8), tok = String(d.tok || '').slice(0, 64), no = r => { try { c.send({ t: 'reject', r }); } catch(e){} setTimeout(() => { try { c.close(); } catch(e){} }, 400); };
   if (!name) return no('닉네임을 입력하세요.'); let p = tok ? H.ps.find(x => x.tok === tok) : null; const same = H.ps.find(x => x.name.toLowerCase() === name.toLowerCase());
   if (!p && same && !same.on && !same.bot) p = same; if (same && same !== p) return no('이미 사용 중인 닉네임이에요.');
-  if (p){ const o = p.conn; p.conn = c; if (o && o !== c) try { o.close(); } catch(e){} p.on = true; p.seen = now(); p.tok = tok; autoOn(p, false); }
+  const was = !!p; if (p){ const o = p.conn; p.conn = c; if (o && o !== c) try { o.close(); } catch(e){} p.on = true; p.seen = now(); p.tok = tok; autoOn(p, false); }
   else { if (H.ps.length >= MAXROOM) return no('방이 가득 찼어요.'); p = newP(name); p.tok = tok; p.conn = c; if (playing().length >= MAXP){ const b = !H.G && H.ps.find(x => x.bot && x.play); if (b) H.ps = H.ps.filter(x => x !== b); else p.play = false; } if (d.me) p.prof(d.me); p.seen = now(); H.ps.push(p); }
-  hsend(p, { t: 'welcome', id: p.id }); hsend(p, { t: 'chats', l: H.chat.slice(-15) }); lob(); if (H.G) hsend(p, full());
+  hsend(p, { t: 'welcome', id: p.id }); hsend(p, { t: 'chats', l: H.chat.slice(-15) }); lob(); if (H.G) hsend(p, full()); else if (was) hsend(p, { t: 'home' });
 }
 function autoOn(p, v){ const u = H.G && H.G.units.find(q => q.pid === p.id); if (u) u.auto = v; }
 function kick(id){ const p = hp(id); if (!p) return; hsend(p, { t: 'kicked' }); autoOn(p, true); const c = p.conn; setTimeout(() => { try { c && c.close(); } catch(e){} }, 300); H.ps = H.ps.filter(x => x !== p); lob(); }
-function lob(){ bcast({ t: 'lob', code: H.code, solo: H.solo, cfg: H.cfg, busy: !!H.G, ps: H.ps.map(p => ({ id: p.id, name: p.name, team: p.team, play: p.play, on: p.on, bot: !!p.bot, local: !!p.local, tank: p.tank, tank2: p.tank2, xp: p.xp, win: p.win, items: p.items })) }); }
+function lob(){ saveRoom(); bcast({ t: 'lob', code: H.code, solo: H.solo, cfg: H.cfg, busy: !!H.G, ps: H.ps.map(p => ({ id: p.id, name: p.name, team: p.team, play: p.play, on: p.on, bot: !!p.bot, local: !!p.local, tank: p.tank, tank2: p.tank2, xp: p.xp, win: p.win, items: p.items })) }); }
 
 function hostMsg(p, d){
   const G = H.G, u = G && G.units.find(q => q.pid === p.id), my = u && G.phase === 'aim' && G.turn === u.id && !u.auto;
@@ -1344,7 +1352,7 @@ function botSky(G, u){
 function checkEnd(){
   const G = H.G, al = G.units.filter(u => !u.dead || (G.mode === 'tag' && u.alt && u.alt.hp > 0)); let win = null; if (G.mode === 'score'){ if (G.lives[0] <= 0 || G.lives[1] <= 0) win = G.lives[0] > 0 ? 0 : G.lives[1] > 0 ? 1 : 'draw'; else return false; } else { const s = new Set(al.map(sideOf)); if (s.size > 1) return false; win = s.size ? [...s][0] : 'draw'; }
   G.phase = 'end'; const rows = G.units.map(u => { const w = sideOf(u) === win; return { id: u.id, pid: u.pid, name: u.name, bot: u.bot, team: u.team, tank: u.tank, dmg: Math.round(u.dmg), kills: u.kills, win: w, gold: Math.max(0, Math.round(u.dmg / 12)) + u.kills * 40 + (w ? 120 : 30) }; }).sort((a, b) => b.win - a.win || b.dmg - a.dmg);
-  rows.forEach(r => { const p = hp(r.pid); if (p && r.win) p.win++; }); bcast({ t: 'end', n: G.n, win, mode: G.mode, rows }); return true;
+  rows.forEach(r => { const p = hp(r.pid); if (p && r.win) p.win++; }); saveRoom(); bcast({ t: 'end', n: G.n, win, mode: G.mode, rows }); return true;
 }
 function toLobby(){ H.G = null; H.ps = H.ps.filter(p => p.on || p.bot); lob(); bcast({ t: 'home' }); }
 /* ============================================================
@@ -1379,6 +1387,7 @@ function dial(){
   peer.on('error', e => bad(e.type));
 }
 setInterval(() => { if (P.in && !P.out) C.send({ t: 'ping' }); }, 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C.screen === 'game') try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch(e){} });
 function again(){ if (P.out || !P.in) return; $('off').hidden = false; if (++P.tries > 40){ $('off').innerHTML = '연결이 끊어졌어요. <button type="button" onclick="P.tries=0;dial()">다시 연결</button>'; return; } setTimeout(() => { if (!P.out && P.in) dial(); }, 2000); }
 
 /* ── 진행자가 보낸 소식 처리 ── */
@@ -1633,10 +1642,10 @@ function screenHome(code, err){
   setS('home'); C.host = false; C.g = null; C.res = null; if (!DEMO.units.length) startDemo(); SND.bgm('camp');
   ui.innerHTML = `<main class="home"><a class="back" href="./">← 게임 목록</a>${LOGO}<p class="lead">바람을 읽고 땅까지 파내는 턴제 포격전</p>
   <form class="tin" id="jf"><h2>방에 들어가기</h2><label>방 코드<input id="j-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="K7M2Q" value="${esc(code || '')}"></label><label>닉네임<input id="j-name" maxlength="8" autocomplete="off" placeholder="최대 8자" value="${esc(store.get('pog_name') || '')}"></label><button class="go">입장하기</button><p class="err" role="alert">${esc(err || '')}</p></form>
-  <div class="two"><button type="button" class="alt" id="h-new"><b>방 만들기</b>진행자가 되어 QR로 초대</button><button type="button" class="alt" id="h-solo"><b>혼자 연습</b>봇과 바로 한 판</button></div></main>`;
+  ${!code && savedRoom() ? `<button type="button" class="alt wide" id="h-resume" style="margin-bottom:10px"><b>이전 방 이어하기</b>방 ${esc(savedRoom().code)} · ${savedRoom().ps.filter(p => !p.bot).length}명</button>` : ''}<div class="two"><button type="button" class="alt" id="h-new"><b>방 만들기</b>진행자가 되어 QR로 초대</button><button type="button" class="alt" id="h-solo"><b>혼자 연습</b>봇과 바로 한 판</button></div></main>`;
   const err2 = x => ui.querySelector('.err').textContent = x;
   $('jf').onsubmit = e => { e.preventDefault(); const c = $('j-code').value.trim().toUpperCase(), n = $('j-name').value.trim(); if (!/^[A-Z0-9]{5}$/.test(c)) return err2('방 코드 5자리를 입력하세요.'); if (!n) return err2('닉네임을 입력하세요.'); if (typeof Peer === 'undefined') return err2('연결 프로그램을 불러오지 못했어요. 새로고침해 주세요.'); join(c, n.slice(0, 8)); };
-  const nm = () => $('j-name').value.trim().slice(0, 8); $('h-new').onclick = () => hostOpen(false, nm()); $('h-solo').onclick = () => hostOpen(true, nm() || '나'); if (code) $('j-name').focus();
+  const nm = () => $('j-name').value.trim().slice(0, 8); if ($('h-resume')) $('h-resume').onclick = () => { const s = savedRoom(); if (s) hostOpen(false, nm(), s); }; $('h-new').onclick = () => hostOpen(false, nm()); $('h-solo').onclick = () => hostOpen(true, nm() || '나'); if (code) $('j-name').focus();
 }
 function screenWait(x){ setS('wait'); ui.innerHTML = `<main class="home">${LOGO}<div class="tin"><h2>${esc(x)}</h2><p>잠시만 기다려 주세요</p></div></main>`; }
 
@@ -1673,7 +1682,7 @@ ui.addEventListener('click', e => {
   else if (d.copy) navigator.clipboard ? navigator.clipboard.writeText(d.copy).then(() => toast('링크를 복사했어요'), () => prompt('아래 링크를 복사하세요', d.copy)) : prompt('아래 링크를 복사하세요', d.copy);
   else if (!C.host) return; else if (d.c){ H.cfg[d.c] = JSON.parse(d.v); lob(); } else if (d.kick){ const p = hp(+d.kick); if (p && (p.bot || confirm(p.name + '님을 내보낼까요?'))) kick(p.id); } else if (d.tm){ const p = hp(+d.tm); if (p){ p.team ^= 1; lob(); } } else if ('bot' in d){ addBot(); lob(); } else if ('mix' in d){ shuffle(H.ps.filter(p => p.play)).forEach((p, i) => p.team = i & 1); lob(); } else if ('start' in d) hostStart();
 });
-function leave(){ if (!confirm(C.host && !H.solo ? '방을 닫고 나갈까요? 모두 연결이 끊겨요.' : '나갈까요?')) return; onbeforeunload = null; store.del('pog_room'); location.href = location.pathname; }
+function leave(){ if (!confirm(C.host && !H.solo ? '방을 닫고 나갈까요? 모두 연결이 끊겨요.' : '나갈까요?')) return; onbeforeunload = null; if (C.host && !H.solo) try { localStorage.removeItem(ROOM_KEY); } catch(e){} store.del('pog_room'); location.href = location.pathname; }
 function screenGame(){ setS('game'); ui.innerHTML = ''; $('res').hidden = true; pop(''); tip(); mark(null); C.toldSky = 0; K.sent = false; K.x = null; $('sky').hidden = true; A.last = null; A.si = 0; conDirty = true; $('shots').dataset.k = ''; R.userZ = 1; R.cam.x = W / 2; R.cam.y = 560; R.size(); conDraw(); R.size(); SND.bgm('war'); if (TOUCH && innerHeight > innerWidth && !C.toldRot){ C.toldRot = 1; toast('휴대폰을 가로로 돌리면 더 넓게 볼 수 있어요'); } try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch(e){} }
 
 /* 결과 */
@@ -1693,5 +1702,5 @@ $('g-snd').onclick = sndMenu; $('g-help').onclick = helpMenu; $('g-out').onclick
 /* 시작 */
 addEventListener('load', () => { R.size(); }); R.size();
 (document.fonts && document.fonts.ready || Promise.resolve()).then(() => conDirty = true);
-{ const q = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); screenHome(q); if (q && store.get('pog_room') === q && store.get('pog_name') && typeof Peer !== 'undefined') join(q, store.get('pog_name')); requestAnimationFrame(frame); }
+{ const q = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); screenHome(q); if (q && store.get('pog_room') === q && store.get('pog_name') && typeof Peer !== 'undefined') join(q, store.get('pog_name')); else if (!q && reloaded() && savedRoom() && store.get(ROOM_KEY) === savedRoom().code && typeof Peer !== 'undefined') hostOpen(false, '', savedRoom()); requestAnimationFrame(frame); }
 </script></body></html>
